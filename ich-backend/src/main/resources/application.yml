@@ -1,0 +1,61 @@
+server:
+  port: 8080
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: ich-backend
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/ich_shandong?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: root
+    password: root   # ← 请修改为实际密码
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+    deserialization:
+      fail-on-unknown-properties: false
+      adjust-dates-to-context-time-zone: true
+
+mybatis-plus:
+  type-aliases-package: com.ich.entity
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl   # 开发期打印SQL，生产删除此行
+  global-config:
+    db-config:
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+      id-type: auto
+
+# JWT 配置
+ich:
+  jwt:
+    # 256-bit 以上随机密钥（生产环境务必替换）
+    secret: "Shandong-ICH-System-JWT-Secret-Key-2024-ChangeMe!"
+    # Token 有效期（秒），默认 24 小时
+    expire: 86400
+  # 不需要鉴权的公开路径（拦截器白名单）
+  auth:
+    white-list:
+      - /api/auth/login
+      - /api/auth/register
+      - /api/portal/**
+      - /files/**
+      - /error
+  # 文件上传本地存储配置
+  upload:
+    # 静态文件存储根目录（项目根目录下 static-files/upload 文件夹）
+    base-path: D:/bishe/java-非遗/static-files/upload
+    # 对外暴露的访问 URL 前缀
+    base-url: http://localhost:8080/files
+
+# 将本地上传目录映射到 /files/** 访问路径（需 application.yml 顶层，与 server/spring 同级）
+# !! 注意：static-locations 需在此处配置（与上方 spring 块合并）
+

@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ich.mapper.IchProjectMapper">
+
+    <!-- 项目列表 VO ResultMap -->
+    <resultMap id="ProjectVOMap" type="com.ich.vo.IchProjectVO">
+        <id     column="id"            property="id"/>
+        <result column="name"          property="name"/>
+        <result column="category_name" property="categoryName"/>
+        <result column="level_name"    property="levelName"/>
+        <result column="region_name"   property="regionName"/>
+        <result column="summary"       property="summary"/>
+        <result column="cover_image"   property="coverImage"/>
+        <result column="protect_status" property="protectStatus"/>
+        <result column="audit_status"  property="auditStatus"/>
+        <result column="view_count"    property="viewCount"/>
+        <result column="collect_count" property="collectCount"/>
+        <result column="comment_count" property="commentCount"/>
+        <result column="score_avg"     property="scoreAvg"/>
+        <result column="longitude"     property="longitude"/>
+        <result column="latitude"      property="latitude"/>
+        <result column="create_time"   property="createTime"/>
+    </resultMap>
+
+    <!-- 分页条件查询 -->
+    <select id="selectProjectPage" resultMap="ProjectVOMap">
+        SELECT
+            p.id,
+            p.name,
+            c.name         AS category_name,
+            sl.name        AS level_name,
+            r.name         AS region_name,
+            p.summary,
+            p.cover_image,
+            p.protect_status,
+            p.audit_status,
+            p.view_count,
+            p.collect_count,
+            p.comment_count,
+            p.score_avg,
+            p.longitude,
+            p.latitude,
+            p.create_time
+        FROM ich_project p
+        LEFT JOIN sys_category c  ON p.category_id = c.id  AND c.deleted = 0
+        LEFT JOIN sys_level    sl ON p.level_code   = sl.code AND sl.deleted = 0
+        LEFT JOIN sys_region   r  ON p.region_code  = r.code
+        WHERE p.deleted = 0
+        <if test="name != null and name != ''">
+            AND p.name LIKE CONCAT('%', #{name}, '%')
+        </if>
+        <if test="categoryId != null">
+            AND p.category_id = #{categoryId}
+        </if>
+        <if test="levelCode != null and levelCode != ''">
+            AND p.level_code = #{levelCode}
+        </if>
+        <if test="regionCode != null and regionCode != ''">
+            AND p.region_code = #{regionCode}
+        </if>
+        <if test="protectStatus != null and protectStatus != ''">
+            AND p.protect_status = #{protectStatus}
+        </if>
+        <if test="auditStatus != null and auditStatus != ''">
+            AND p.audit_status = #{auditStatus}
+        </if>
+        ORDER BY p.create_time DESC
+    </select>
+
+    <!-- 项目详情 VO ResultMap -->
+    <resultMap id="ProjectDetailVOMap" type="com.ich.vo.IchProjectDetailVO">
+        <id     column="id"             property="id"/>
+        <result column="name"           property="name"/>
+        <result column="category_id"    property="categoryId"/>
+        <result column="category_name"  property="categoryName"/>
+        <result column="level_code"     property="levelCode"/>
+        <result column="level_name"     property="levelName"/>
+        <result column="region_code"    property="regionCode"/>
+        <result column="region_name"    property="regionName"/>
+        <result column="summary"        property="summary"/>
+        <result column="history"        property="history"/>
+        <result column="craft_process"  property="craftProcess"/>
+        <result column="cover_image"    property="coverImage"/>
+        <result column="protect_status" property="protectStatus"/>
+        <result column="audit_status"   property="auditStatus"/>
+        <result column="view_count"     property="viewCount"/>
+        <result column="collect_count"  property="collectCount"/>
+        <result column="comment_count"  property="commentCount"/>
+        <result column="score_avg"      property="scoreAvg"/>
+        <result column="longitude"      property="longitude"/>
+        <result column="latitude"       property="latitude"/>
+        <result column="create_time"    property="createTime"/>
+        <result column="update_time"    property="updateTime"/>
+    </resultMap>
+
+    <!-- 详情查询（不含关联传承人/工艺步骤，由 Service 层分步查询组装） -->
+    <select id="selectProjectDetail" resultMap="ProjectDetailVOMap">
+        SELECT
+            p.*,
+            c.name  AS category_name,
+            sl.name AS level_name,
+            r.name  AS region_name
+        FROM ich_project p
+        LEFT JOIN sys_category c  ON p.category_id = c.id  AND c.deleted = 0
+        LEFT JOIN sys_level    sl ON p.level_code   = sl.code AND sl.deleted = 0
+        LEFT JOIN sys_region   r  ON p.region_code  = r.code
+        WHERE p.id = #{id} AND p.deleted = 0
+    </select>
+
+</mapper>

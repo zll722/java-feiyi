@@ -1,0 +1,85 @@
+/**
+ * 全局国风色彩体系与 UI 规范变量
+ * 非遗数字博物馆风格
+ */
+
+$primary-color: #C83C23; // 朱砂红/故宫红 - 主色调
+$primary-light: #E8A096; // 浅朱砂 - 悬浮/激活色
+$bg-color: #F9F6F0; // 宣纸白/浅米色 - 页面整体背景
+$surface-color: #FFFFFF; // 纯白 - 卡片/面板背景
+$text-primary: #333333; // 黛黑 - 主要文本
+$text-regular: #666666; // 苍灰 - 常规文本
+$text-secondary: #999999; // 远山灰 - 次要/辅助文本
+$border-color-light: #EAE6D9; // 浅茶褐 - 极轻柔边框
+$border-color: #DCD6C8; // 雅灰褐 - 分割线/常规边框
+
+/* 现代交互 - 圆角与阴影 */
+$border-radius-base: 8px; // 基础圆角
+$border-radius-large: 12px; // 卡片大圆角 (需求指定)
+
+/* 极柔和的弥散阴影 */
+$box-shadow-base: 0 4px 16px rgba(0, 0, 0, 0.04);
+$box-shadow-medium: 0 6px 20px rgba(0, 0, 0, 0.07); // 媒体卡片默认阴影
+$box-shadow-hover: 0 12px 32px rgba(200, 60, 35, 0.08); // 悬浮时带有一点主色调的呼吸感阴影
+
+/* Element-Plus 全局层叠覆盖 (CSS Variables) */
+:root {
+  --el-color-primary: #C83C23;
+  --el-color-primary-light-3: #D97665;
+  --el-color-primary-light-5: #E49D91;
+  --el-color-primary-light-7: #EFC5BE;
+  --el-color-primary-light-8: #F4D9D5;
+  --el-color-primary-light-9: #F9ECEC;
+  --el-color-primary-dark-2: #A0301C;
+
+  --el-bg-color: #F9F6F0;
+  --el-bg-color-page: #F9F6F0;
+  --el-text-color-primary: #333333;
+  --el-text-color-regular: #666666;
+  --el-text-color-secondary: #999999;
+  --el-border-color: #DCD6C8;
+  --el-border-color-light: #EAE6D9;
+  --el-border-radius-base: 8px;
+  --el-border-radius-round: 20px;
+}
+
+/* 全局预设样式 */
+body {
+  margin: 0;
+  padding: 0;
+  background-color: $bg-color;
+  color: $text-primary;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: "Noto Serif SC", "Songti SC", serif;
+  /* 标题使用衬线字体增加文化底蕴 */
+  font-weight: 600;
+  color: $text-primary;
+}
+
+/* 全局卡片去边框，加圆角与弥散阴影 */
+.el-card {
+  border: none !important;
+  border-radius: $border-radius-large !important;
+  box-shadow: $box-shadow-base !important;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+// 悬浮微动效
+.hover-card:hover {
+  transform: translateY(-4px);
+  box-shadow: $box-shadow-hover !important;
+}
+
+/* 抛弃原生 Dialog，全局规范：推荐用 Drawer，若必须用 Dialog 则调整样式 */
+.el-dialog {
+  border-radius: $border-radius-large !important;
+}

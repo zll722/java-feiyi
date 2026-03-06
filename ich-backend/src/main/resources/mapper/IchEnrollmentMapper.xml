@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ich.mapper.IchEnrollmentMapper">
+
+    <resultMap id="EnrollmentVOMap" type="com.ich.vo.EnrollmentVO">
+        <id     column="id"              property="id"/>
+        <result column="activity_id"     property="activityId"/>
+        <result column="activity_title"  property="activityTitle"/>
+        <result column="user_id"         property="userId"/>
+        <result column="real_name"       property="realName"/>
+        <result column="phone"           property="phone"/>
+        <result column="remark"          property="remark"/>
+        <result column="status"          property="status"/>
+        <result column="checked_in"      property="checkedIn"/>
+        <result column="check_in_time"   property="checkInTime"/>
+        <result column="qr_code"         property="qrCode"/>
+        <result column="create_time"     property="createTime"/>
+    </resultMap>
+
+    <!-- 某活动的报名名单（管理员查看，含用户信息） -->
+    <select id="selectEnrollmentList" resultMap="EnrollmentVOMap">
+        SELECT
+            e.id,
+            e.activity_id,
+            a.title          AS activity_title,
+            e.user_id,
+            e.real_name,
+            e.phone,
+            e.remark,
+            e.status,
+            e.checked_in,
+            e.check_in_time,
+            e.qr_code,
+            e.create_time
+        FROM ich_enrollment e
+        LEFT JOIN ich_activity a ON e.activity_id = a.id AND a.deleted = 0
+        WHERE e.activity_id = #{activityId}
+        <if test="status != null and status != ''">
+            AND e.status = #{status}
+        </if>
+        ORDER BY e.create_time ASC
+    </select>
+
+    <!-- 用户自查报名记录（含活动标题） -->
+    <select id="selectMyEnrollments" resultMap="EnrollmentVOMap">
+        SELECT
+            e.id,
+            e.activity_id,
+            a.title          AS activity_title,
+            e.user_id,
+            e.real_name,
+            e.phone,
+            e.status,
+            e.checked_in,
+            e.check_in_time,
+            e.qr_code,
+            e.create_time
+        FROM ich_enrollment e
+        LEFT JOIN ich_activity a ON e.activity_id = a.id AND a.deleted = 0
+        WHERE e.user_id = #{userId}
+        ORDER BY e.create_time DESC
+    </select>
+
+</mapper>

@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ich.mapper.DashboardMapper">
+
+    <!-- ECharts VO ResultMap：name + value + (可选)经纬度 -->
+    <resultMap id="EChartsVOMap" type="com.ich.vo.EChartsVO">
+        <result column="name"      property="name"/>
+        <result column="value"     property="value"/>
+        <result column="longitude" property="longitude"/>
+        <result column="latitude"  property="latitude"/>
+    </resultMap>
+
+    <!-- ====================================================== -->
+    <!-- 计数统计                                                 -->
+    <!-- ====================================================== -->
+
+    <select id="countApprovedProjects" resultType="long">
+        SELECT COUNT(1) FROM ich_project
+        WHERE audit_status = 'APPROVED' AND deleted = 0
+    </select>
+
+    <select id="countApprovedInheritors" resultType="long">
+        SELECT COUNT(1) FROM inheritor_profile
+        WHERE apply_status = 'APPROVED' AND deleted = 0
+    </select>
+
+    <select id="countUsers" resultType="long">
+        SELECT COUNT(1) FROM sys_user
+        WHERE role = 'USER' AND status = 1 AND deleted = 0
+    </select>
+
+    <select id="countPublishedActivities" resultType="long">
+        SELECT COUNT(1) FROM ich_activity
+        WHERE status = 'PUBLISHED' AND deleted = 0
+    </select>
+
+    <select id="countEndangeredProjects" resultType="long">
+        SELECT COUNT(1) FROM ich_project
+        WHERE protect_status = 'ENDANGERED'
+          AND audit_status   = 'APPROVED'
+          AND deleted        = 0
+    </select>
+
+    <!-- ====================================================== -->
+    <!-- 非遗项目 — 各地级市分布                                  -->
+    <!-- 用于 ECharts 地图（map）与柱状图（bar）                  -->
+    <!-- 逻辑：                                                   -->
+    <!--   1. 取 ich_project（已审核通过，非逻辑删除）             -->
+    <!--   2. 按 region_code 的前6位分组（地级市编码=6位）         -->
+    <!--   3. 连接 sys_region（level=2）获取市名、经纬度           -->
+    <!-- ====================================================== -->
+    <select id="projectCountByCity" resultMap="EChartsVOMap">
+        SELECT
+            r.name        AS name,
+            COUNT(p.id)   AS value,
+            r.longitude   AS longitude,
+            r.latitude    AS latitude
+        FROM ich_project p
+        JOIN sys_region r
+             -- 将项目的 region_code 截取前6位映射到地级市（编码规则：370100=济南市）
+             -- 若项目已精确到市，则直接比较；若是区县级则需截取父级市编码
+             ON r.code = CASE
+                    WHEN LENGTH(p.region_code) = 6 THEN p.region_code
+                    ELSE CONCAT(LEFT(p.region_code, 4), '00')
+                 END
+            AND r.level  = 2     <!-- 仅取地级市层 -->
+        WHERE p.audit_status = 'APPROVED'
+          AND p.deleted      = 0
+        GROUP BY r.code, r.name, r.longitude, r.latitude
+        ORDER BY value DESC
+    </select>
+
+    <!-- ====================================================== -->
+    <!-- 非遗项目 — 按保护状态统计（饼图）                        -->
+    <!-- 使用 CASE WHEN 将英文枚举转换为中文展示                   -->
+    <!-- ====================================================== -->
+    <select id="projectCountByStatus" resultMap="EChartsVOMap">
+        SELECT
+            CASE protect_status
+                WHEN 'GOOD'       THEN '良好'
+                WHEN 'NORMAL'     THEN '一般'
+                WHEN 'ENDANGERED' THEN '濒危'
+                ELSE protect_status
+            END     AS name,
+            COUNT(1) AS value
+        FROM ich_project
+        WHERE audit_status = 'APPROVED'
+          AND deleted      = 0
+        GROUP BY protect_status
+        ORDER BY FIELD(protect_status, 'GOOD', 'NORMAL', 'ENDANGERED')
+    </select>
+
+    <!-- ====================================================== -->
+    <!-- 非遗项目 — 按类别统计（柱状图/雷达图）                   -->
+    <!-- 连表 sys_category 取类别名称                            -->
+    <!-- ====================================================== -->
+    <select id="projectCountByCategory" resultMap="EChartsVOMap">
+        SELECT
+            c.name        AS name,
+            COUNT(p.id)   AS value
+        FROM ich_project p
+        JOIN sys_category c
+             ON p.category_id = c.id AND c.deleted = 0
+        WHERE p.audit_status = 'APPROVED'
+          AND p.deleted      = 0
+        GROUP BY c.id, c.name
+        ORDER BY value DESC
+    </select>
+
+    <!-- ====================================================== -->
+    <!-- 传承人 — 年龄段分布（柱状图）                            -->
+    <!-- 使用 CASE WHEN 在 DB 层按出生年份分段，性能最优           -->
+    <!-- 以当前年 2026 为基准：                                   -->
+    <!--   YEAR(NOW()) - YEAR(birth_date) 得到年龄（近似）        -->
+    <!-- ====================================================== -->
+    <select id="inheritorCountByAge" resultMap="EChartsVOMap">
+        SELECT
+            CASE
+                WHEN (YEAR(NOW()) - YEAR(birth_date)) BETWEEN 18 AND 30 THEN '18-30岁'
+                WHEN (YEAR(NOW()) - YEAR(birth_date)) BETWEEN 31 AND 45 THEN '31-45岁'
+                WHEN (YEAR(NOW()) - YEAR(birth_date)) BETWEEN 46 AND 60 THEN '46-60岁'
+                WHEN (YEAR(NOW()) - YEAR(birth_date)) BETWEEN 61 AND 75 THEN '61-75岁'
+                WHEN (YEAR(NOW()) - YEAR(birth_date)) > 75              THEN '75岁以上'
+                ELSE '未知'
+            END   AS name,
+            COUNT(1) AS value
+        FROM inheritor_profile
+        WHERE apply_status = 'APPROVED'
+          AND birth_date   IS NOT NULL
+          AND deleted      = 0
+        GROUP BY name
+        -- 自定义排序保证年龄段顺序正确
+        ORDER BY FIELD(name, '18-30岁','31-45岁','46-60岁','61-75岁','75岁以上','未知')
+    </select>
+
+    <!-- ====================================================== -->
+    <!-- 传承人 — 级别分布（饼图）                                -->
+    <!-- ====================================================== -->
+    <select id="inheritorCountByLevel" resultMap="EChartsVOMap">
+        SELECT
+            CASE level
+                WHEN 'NATIONAL'   THEN '国家级'
+                WHEN 'PROVINCIAL' THEN '省级'
+                WHEN 'MUNICIPAL'  THEN '市级'
+                WHEN 'COUNTY'     THEN '县级'
+                ELSE '未知'
+            END     AS name,
+            COUNT(1) AS value
+        FROM inheritor_profile
+        WHERE apply_status = 'APPROVED'
+          AND deleted      = 0
+        GROUP BY level
+        ORDER BY FIELD(level, 'NATIONAL','PROVINCIAL','MUNICIPAL','COUNTY')
+    </select>
+
+</mapper>

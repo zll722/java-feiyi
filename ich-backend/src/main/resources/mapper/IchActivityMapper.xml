@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ich.mapper.IchActivityMapper">
+
+    <resultMap id="ActivityVOMap" type="com.ich.vo.IchActivityVO">
+        <id     column="id"             property="id"/>
+        <result column="title"          property="title"/>
+        <result column="type"           property="type"/>
+        <result column="project_id"     property="projectId"/>
+        <result column="project_name"   property="projectName"/>
+        <result column="description"    property="description"/>
+        <result column="cover_image"    property="coverImage"/>
+        <result column="start_time"     property="startTime"/>
+        <result column="end_time"       property="endTime"/>
+        <result column="location"       property="location"/>
+        <result column="region_code"    property="regionCode"/>
+        <result column="region_name"    property="regionName"/>
+        <result column="max_capacity"   property="maxCapacity"/>
+        <result column="enrolled_count" property="enrolledCount"/>
+        <result column="checked_count"  property="checkedCount"/>
+        <result column="status"         property="status"/>
+        <result column="create_time"    property="createTime"/>
+    </resultMap>
+
+    <!-- 活动分页查询（连表地区名、项目名） -->
+    <select id="selectActivityPage" resultMap="ActivityVOMap">
+        SELECT
+            a.id,
+            a.title,
+            a.type,
+            a.project_id,
+            p.name        AS project_name,
+            a.description,
+            a.cover_image,
+            a.start_time,
+            a.end_time,
+            a.location,
+            a.region_code,
+            r.name        AS region_name,
+            a.max_capacity,
+            a.enrolled_count,
+            a.checked_count,
+            a.status,
+            a.create_time
+        FROM ich_activity a
+        LEFT JOIN ich_project p ON a.project_id  = p.id  AND p.deleted = 0
+        LEFT JOIN sys_region  r ON a.region_code = r.code
+        WHERE a.deleted = 0
+        <if test="title != null and title != ''">
+            AND a.title LIKE CONCAT('%', #{title}, '%')
+        </if>
+        <if test="type != null and type != ''">
+            AND a.type = #{type}
+        </if>
+        <if test="status != null and status != ''">
+            AND a.status = #{status}
+        </if>
+        <if test="regionCode != null and regionCode != ''">
+            AND a.region_code = #{regionCode}
+        </if>
+        <if test="projectId != null">
+            AND a.project_id = #{projectId}
+        </if>
+        ORDER BY a.start_time ASC
+    </select>
+
+    <!--
+        防超卖原子 UPDATE：
+        - 有容量限制时：仅当 enrolled_count < max_capacity 才递增
+        - 无容量限制时：直接递增
+        返回受影响行数，Service 层判断 0 时抛出"名额已满"异常
+    -->
+    <update id="incrementEnrolledCount">
+        UPDATE ich_activity
+        SET enrolled_count = enrolled_count + 1
+        WHERE id = #{activityId}
+          AND deleted = 0
+          AND (max_capacity IS NULL OR enrolled_count &lt; max_capacity)
+    </update>
+
+    <!-- 取消报名时回滚计数（防止计数为负） -->
+    <update id="decrementEnrolledCount">
+        UPDATE ich_activity
+        SET enrolled_count = GREATEST(enrolled_count - 1, 0)
+        WHERE id = #{activityId}
+          AND deleted = 0
+    </update>
+
+</mapper>

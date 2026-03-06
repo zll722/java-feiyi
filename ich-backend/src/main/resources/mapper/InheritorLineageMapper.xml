@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ich.mapper.InheritorLineageMapper">
+
+    <select id="selectRelationsByProjectId" resultType="com.ich.mapper.InheritorLineageMapper$LineageRelationDO">
+        SELECT
+            il.id as lineageId,
+            il.master_id as masterId,
+            il.apprentice_id as apprenticeId,
+            il.project_id as projectId,
+            il.start_year as startYear,
+            il.end_year as endYear,
+            il.relation_desc as relationDesc,
+
+            -- 师傅基础信息
+            mip.real_name as masterName,
+            mu.avatar as masterAvatar,
+            mip.level as masterLevel,
+            mip.specialty as masterSpecialty,
+            mr.name as masterRegionName,
+
+            -- 徒弟基础信息
+            aip.real_name as apprenticeName,
+            au.avatar as apprenticeAvatar,
+            aip.level as apprenticeLevel,
+            aip.specialty as apprenticeSpecialty,
+            ar.name as apprenticeRegionName
+        FROM
+            inheritor_lineage il
+        LEFT JOIN inheritor_profile mip ON il.master_id = mip.id
+        LEFT JOIN sys_user mu ON mip.user_id = mu.id
+        LEFT JOIN sys_region mr ON mip.region_code = mr.code
+        
+        LEFT JOIN inheritor_profile aip ON il.apprentice_id = aip.id
+        LEFT JOIN sys_user au ON aip.user_id = au.id
+        LEFT JOIN sys_region ar ON aip.region_code = ar.code
+        WHERE
+            il.project_id = #{projectId}
+            AND mip.deleted = 0
+            AND aip.deleted = 0
+    </select>
+
+    <select id="selectApprenticesByMasterId" resultType="com.ich.mapper.InheritorLineageMapper$LineageRelationDO">
+        SELECT
+            il.id as lineageId,
+            il.master_id as masterId,
+            il.apprentice_id as apprenticeId,
+            il.project_id as projectId,
+            il.start_year as startYear,
+            il.end_year as endYear,
+            il.relation_desc as relationDesc,
+
+            -- 师傅基础信息
+            mip.real_name as masterName,
+            mu.avatar as masterAvatar,
+            mip.level as masterLevel,
+            mip.specialty as masterSpecialty,
+            mr.name as masterRegionName,
+
+            -- 徒弟基础信息
+            aip.real_name as apprenticeName,
+            au.avatar as apprenticeAvatar,
+            aip.level as apprenticeLevel,
+            aip.specialty as apprenticeSpecialty,
+            ar.name as apprenticeRegionName
+        FROM
+            inheritor_lineage il
+        LEFT JOIN inheritor_profile mip ON il.master_id = mip.id
+        LEFT JOIN sys_user mu ON mip.user_id = mu.id
+        LEFT JOIN sys_region mr ON mip.region_code = mr.code
+        
+        LEFT JOIN inheritor_profile aip ON il.apprentice_id = aip.id
+        LEFT JOIN sys_user au ON aip.user_id = au.id
+        LEFT JOIN sys_region ar ON aip.region_code = ar.code
+        WHERE
+            il.master_id = #{masterId}
+            AND mip.deleted = 0
+            AND aip.deleted = 0
+    </select>
+</mapper>
