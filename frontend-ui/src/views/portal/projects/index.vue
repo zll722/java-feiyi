@@ -3,7 +3,7 @@
     <!-- 头部搜索与过滤区 -->
     <div class="filter-section">
       <div class="filter-header">
-        <h2>齐鲁非遗名录</h2>
+        <h2>聊城非遗名录</h2>
         <div class="search-box">
           <el-input 
             v-model="queryParams.name" 
@@ -31,16 +31,17 @@
             </el-radio-group>
           </el-form-item>
           <br/>
-          <el-form-item label="所属地市">
+          <el-form-item label="所属地区">
             <el-radio-group v-model="queryParams.regionCode" @change="handleSearch">
-              <el-radio-button label="">全省</el-radio-button>
-              <el-radio-button label="370100">济南市</el-radio-button>
-              <el-radio-button label="370200">青岛市</el-radio-button>
-              <el-radio-button label="370300">淄博市</el-radio-button>
-              <el-radio-button label="370800">济宁市</el-radio-button>
-              <el-radio-button label="370900">泰安市</el-radio-button>
-              <el-radio-button label="370700">潍坊市</el-radio-button>
-              <!-- 仅作示例展示部分热门市，实际可用树状全选 -->
+              <el-radio-button label="">全市</el-radio-button>
+              <el-radio-button label="371502">东昌府区</el-radio-button>
+              <el-radio-button label="371503">茌平区</el-radio-button>
+              <el-radio-button label="371521">阳谷县</el-radio-button>
+              <el-radio-button label="371522">东阿县</el-radio-button>
+              <el-radio-button label="371523">冠县</el-radio-button>
+              <el-radio-button label="371524">莘县</el-radio-button>
+              <el-radio-button label="371526">高唐县</el-radio-button>
+              <el-radio-button label="371581">临清市</el-radio-button>
             </el-radio-group>
           </el-form-item>
         </el-form>
@@ -98,7 +99,7 @@
                 <p class="desc multi-ellipsis">{{ item.description || item.summary || '暂无简介' }}</p>
                 <div class="meta">
                   <span class="category"><el-icon><Menu /></el-icon> {{ item.categoryName || '未分类' }}</span>
-                  <span class="region"><el-icon><Location /></el-icon> {{ item.regionName || '山东省' }}</span>
+                  <span class="region"><el-icon><Location /></el-icon> {{ item.regionName || '聊城市' }}</span>
                 </div>
               </div>
             </el-card>

@@ -2,7 +2,7 @@
   <div class="auth-container">
     <el-card class="auth-card">
       <div class="brand">
-        <h2 class="title">齐鲁非遗馆</h2>
+        <h2 class="title">聊城非遗馆</h2>
         <p class="subtitle">让非遗活在当下</p>
       </div>
 

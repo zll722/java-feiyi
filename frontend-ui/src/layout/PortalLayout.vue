@@ -5,7 +5,7 @@
       <div class="header-content">
         <div class="logo" @click="goHome">
           <img src="@/assets/vue.svg" alt="logo" />
-          <span class="sys-title">齐鲁非遗馆</span>
+          <span class="sys-title">聊城非遗馆</span>
         </div>
         <nav class="nav-menu">
           <el-menu mode="horizontal" :default-active="activeIndex" router :ellipsis="false">
@@ -57,8 +57,8 @@
     <!-- 底部结构 -->
     <footer class="portal-footer">
       <div class="footer-content">
-        <p>山东省非物质文化遗产数字化平台 &copy; 2026</p>
-        <p>致力于齐鲁大地非遗文化的保护、传承与弘扬</p>
+        <p>聊城市非物质文化遗产数字化平台 &copy; 2026</p>
+        <p>致力于聊城非遗文化的保护、传承与弘扬</p>
       </div>
     </footer>
   </div>

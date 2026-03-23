@@ -2,7 +2,7 @@
   <div class="inheritors-container">
     <div class="header-section">
       <div class="title-wrap">
-        <h2>齐鲁非遗传承人名录</h2>
+        <h2>聊城非遗传承人名录</h2>
         <p>百工造物，薪火相传</p>
       </div>
       <div class="search-box">

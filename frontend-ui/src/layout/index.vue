@@ -5,7 +5,7 @@
       <div class="logo-area">
         <img src="@/assets/vue.svg" alt="logo" class="logo-img" />
         <transition name="el-fade-in">
-          <span v-show="!isCollapse" class="sys-title">齐鲁非遗馆</span>
+          <span v-show="!isCollapse" class="sys-title">聊城非遗馆</span>
         </transition>
       </div>
 
@@ -168,7 +168,7 @@ const handleCommand = (command: string) => {
       ElMessage.success('已安全退出')
     }).catch(() => {})
   } else if (command === 'profile') {
-    ElMessage.info('个人中心开发中...')
+    router.push('/admin/profile')
   }
 }
 </script>

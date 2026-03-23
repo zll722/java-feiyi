@@ -2,7 +2,7 @@
   <div class="login-container">
     <el-card class="login-card">
       <div class="header">
-        <h2 class="sys-title">齐鲁非遗馆</h2>
+        <h2 class="sys-title">聊城非遗馆</h2>
         <p class="sys-subtitle">管理系统登录</p>
       </div>
       <el-form ref="formRef" :model="form" :rules="rules" style="margin-top: 30px">

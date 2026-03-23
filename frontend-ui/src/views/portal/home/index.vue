@@ -39,7 +39,7 @@
             <el-carousel-item v-if="!banners.length && !bannerLoading">
               <div class="banner-placeholder">
                 <div class="placeholder-content">
-                  <h2>欢迎来到齐鲁非遗馆</h2>
+                  <h2>欢迎来到聊城非遗馆</h2>
                   <p>传承文化，守护非遗</p>
                 </div>
               </div>

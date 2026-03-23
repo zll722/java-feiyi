@@ -57,10 +57,11 @@ public class WebMvcConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        // 将本地备份目录映射为 /files/** URL
-        String location = "file:" + uploadBasePath.replace("\\", "/");
-        if (!location.endsWith("/")) location = location + "/";
+        // 将相对/绝对路径统一转为绝对路径后挂载，避免工作目录差异
+        String absPath = java.nio.file.Paths.get(uploadBasePath).toAbsolutePath().toString()
+                .replace("\\", "/");
+        if (!absPath.endsWith("/")) absPath = absPath + "/";
         registry.addResourceHandler("/files/**")
-                .addResourceLocations(location);
+                .addResourceLocations("file:" + absPath);
     }
 }

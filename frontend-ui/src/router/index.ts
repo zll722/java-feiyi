@@ -23,49 +23,49 @@ const routes: Array<RouteRecordRaw> = [
                 path: 'home',
                 name: 'PortalHome',
                 component: () => import('@/views/portal/home/index.vue'),
-                meta: { title: '首页 - 齐鲁非遗馆' }
+                meta: { title: '首页 - 聊城非遗馆' }
             },
             {
                 path: 'projects',
                 name: 'PortalProjects',
                 component: () => import('@/views/portal/projects/index.vue'),
-                meta: { title: '非遗名录 - 齐鲁非遗馆' }
+                meta: { title: '非遗名录 - 聊城非遗馆' }
             },
             {
                 path: 'projects/:id',
                 name: 'PortalProjectDetail',
                 component: () => import('@/views/portal/projects/detail.vue'),
-                meta: { title: '项目详情 - 齐鲁非遗馆' }
+                meta: { title: '项目详情 - 聊城非遗馆' }
             },
             {
                 path: 'activities',
                 name: 'PortalActivities',
                 component: () => import('@/views/portal/activities/index.vue'),
-                meta: { title: '活动体验 - 齐鲁非遗馆' }
+                meta: { title: '活动体验 - 聊城非遗馆' }
             },
             {
                 path: 'activities/:id',
                 name: 'PortalActivityDetail',
                 component: () => import('@/views/portal/activities/detail.vue'),
-                meta: { title: '活动详情 - 齐鲁非遗馆' }
+                meta: { title: '活动详情 - 聊城非遗馆' }
             },
             {
                 path: 'inheritors',
                 name: 'PortalInheritors',
                 component: () => import('@/views/portal/inheritors/index.vue'),
-                meta: { title: '传承人名录 - 齐鲁非遗馆' }
+                meta: { title: '传承人名录 - 聊城非遗馆' }
             },
             {
                 path: 'inheritors/:id',
                 name: 'PortalInheritorDetail',
                 component: () => import('@/views/portal/inheritors/detail.vue'),
-                meta: { title: '传承人主页 - 齐鲁非遗馆' }
+                meta: { title: '传承人主页 - 聊城非遗馆' }
             },
             {
                 path: 'map',
                 name: 'PortalMap',
                 component: () => import('@/views/portal/map/index.vue'),
-                meta: { title: '文化地图 - 齐鲁非遗馆' }
+                meta: { title: '文化地图 - 聊城非遗馆' }
             }
         ]
     },
@@ -169,6 +169,12 @@ const routes: Array<RouteRecordRaw> = [
                 name: 'AdminClues',
                 component: () => import('@/views/admin/clues/index.vue'),
                 meta: { title: '非遗线索审批', requiresAuth: true, role: 'ADMIN' }
+            },
+            {
+                path: 'profile',
+                name: 'AdminProfile',
+                component: () => import('@/views/admin/profile/index.vue'),
+                meta: { title: '个人中心 - 管理后台', requiresAuth: true, role: 'ADMIN' }
             }
         ]
     },
@@ -226,7 +232,7 @@ const routes: Array<RouteRecordRaw> = [
                 path: 'center',
                 name: 'UserCenter',
                 component: () => import('@/views/user/center/index.vue'),
-                meta: { title: '个人中心 - 齐鲁非遗馆', requiresAuth: true, role: 'USER' }
+                meta: { title: '个人中心 - 聊城非遗馆', requiresAuth: true, role: 'USER' }
             },
             {
                 path: 'collections',
@@ -279,7 +285,7 @@ router.beforeEach((to, _from, next) => {
     const user = userStr ? JSON.parse(userStr) : null
 
     // 设置网页标题
-    document.title = (to.meta.title as string) || '齐鲁非遗馆'
+    document.title = (to.meta.title as string) || '聊城非遗馆'
 
     // 需要登录权限的页面
     if (to.meta.requiresAuth) {

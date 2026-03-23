@@ -52,7 +52,7 @@ ich:
   # 文件上传本地存储配置
   upload:
     # 静态文件存储根目录（项目根目录下 static-files/upload 文件夹）
-    base-path: D:/bishe/java-非遗/static-files/upload
+    base-path: ./static-files/upload
     # 对外暴露的访问 URL 前缀
     base-url: http://localhost:8080/files
 

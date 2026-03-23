@@ -68,7 +68,8 @@ public class FileUploadUtil {
         String datePath = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy/MM/dd"));
         String newFileName = IdUtil.getSnowflakeNextIdStr() + "." + ext;
         String relativePath = datePath + "/" + newFileName;
-        String fullDir = basePath + "/" + datePath;
+        // 将相对路径转为绝对路径，避免 JVM 工作目录不一致导致的写入位置偏差
+        String fullDir = Paths.get(basePath, datePath).toAbsolutePath().toString();
 
         File dir = new File(fullDir);
         if (!dir.exists() && !dir.mkdirs()) {

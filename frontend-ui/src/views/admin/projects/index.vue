@@ -124,8 +124,8 @@
           <el-form-item label="项目名称" prop="name">
             <el-input v-model="form.name" placeholder="请输入非遗项目名称" />
           </el-form-item>
-          <el-form-item label="项目简介" prop="description">
-            <el-input v-model="form.description" type="textarea" :rows="4" placeholder="简要描述非遗项目" />
+          <el-form-item label="项目简介" prop="summary">
+            <el-input v-model="form.summary" type="textarea" :rows="4" placeholder="简要描述非遗项目" />
           </el-form-item>
           <el-form-item label="所属类别" prop="categoryId">
             <el-select v-model="form.categoryId" placeholder="请选择非遗类别" style="width: 100%">
@@ -196,7 +196,7 @@ const formRef = ref()
 const form = ref<any>({
   id: undefined,
   name: '',
-  description: '',
+  summary: '',
   categoryId: undefined,
   levelCode: '',
   regionCode: '',
@@ -270,23 +270,28 @@ const resetQuery = () => {
 // 打开新增抽屉
 const openAddDrawer = () => {
   dialogTitle.value = '新增非遗项目'
-  form.value = { id: undefined, name: '', description: '', categoryId: undefined, levelCode: '', regionCode: '', coverImage: '' }
+  form.value = { id: undefined, name: '', summary: '', categoryId: undefined, levelCode: '', regionCode: '', coverImage: '' }
   drawerVisible.value = true
 }
 
-// 打开编辑抽屉
-const openEditDrawer = (row: any) => {
+// 打开编辑抽屉：调用详情接口获取完整字段（列表VO不含categoryId/levelCode/regionCode）
+const openEditDrawer = async (row: any) => {
   dialogTitle.value = '编辑非遗项目'
-  form.value = { 
-    id: row.id, 
-    name: row.name, 
-    description: row.description || '', 
-    categoryId: row.categoryId,
-    levelCode: row.levelCode || row.level || '',
-    regionCode: row.regionCode || '',
-    coverImage: row.coverImage || ''
-  }
   drawerVisible.value = true
+  try {
+    const res: any = await request.get(`/api/admin/projects/${row.id}`)
+    form.value = {
+      id: res.id,
+      name: res.name,
+      summary: res.summary || '',
+      categoryId: res.categoryId,
+      levelCode: res.levelCode || '',
+      regionCode: res.regionCode || '',
+      coverImage: res.coverImage || ''
+    }
+  } catch {
+    ElMessage.error('获取项目详情失败')
+  }
 }
 
 // 提交表单
