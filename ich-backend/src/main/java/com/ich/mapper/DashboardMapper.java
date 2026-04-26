@@ -33,6 +33,9 @@ public interface DashboardMapper {
     /** 濒危保护状态项目数量 */
     Long countEndangeredProjects();
 
+    /** 有真实交互的用户数（报名 / 收藏 / 评论 / 线索 / 咨询 / 共建） */
+    Long countActivePortalUsers();
+
     // ============================================================
     // ECharts 图表数据：直接返回 {name, value} 格式
     // ============================================================

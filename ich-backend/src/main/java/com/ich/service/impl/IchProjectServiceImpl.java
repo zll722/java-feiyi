@@ -67,6 +67,9 @@ public class IchProjectServiceImpl implements IchProjectService {
 
     @Override
     public IchProjectDetailVO getDetail(Long id, boolean isPortal) {
+        if (isPortal) {
+            projectMapper.increaseViewCount(id);
+        }
         IchProjectDetailVO detail = projectMapper.selectProjectDetail(id);
         if (detail == null) {
             throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "非遗项目不存在");

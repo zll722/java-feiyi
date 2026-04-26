@@ -8,6 +8,8 @@ import com.ich.vo.IchProjectVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.math.BigDecimal;
+
 /**
  * 非遗项目 Mapper
  */
@@ -40,4 +42,12 @@ public interface IchProjectMapper extends BaseMapper<IchProject> {
      * 查询项目详情 VO（连表 + 关联传承人 + 工艺步骤）
      */
     IchProjectDetailVO selectProjectDetail(@Param("id") Long id);
+
+    Integer countCollectionsByProjectId(@Param("projectId") Long projectId);
+
+    Integer countCommentsByProjectId(@Param("projectId") Long projectId);
+
+    BigDecimal calcAverageScoreByProjectId(@Param("projectId") Long projectId);
+
+    int increaseViewCount(@Param("projectId") Long projectId);
 }

@@ -94,18 +94,88 @@
         <result column="update_time"    property="updateTime"/>
     </resultMap>
 
-    <!-- 详情查询（不含关联传承人/工艺步骤，由 Service 层分步查询组装） -->
     <select id="selectProjectDetail" resultMap="ProjectDetailVOMap">
         SELECT
-            p.*,
-            c.name  AS category_name,
+            p.id,
+            p.name,
+            p.category_id,
+            c.name AS category_name,
+            p.level_code,
             sl.name AS level_name,
-            r.name  AS region_name
+            p.region_code,
+            r.name AS region_name,
+            p.summary,
+            p.history,
+            p.craft_process,
+            p.cover_image,
+            p.protect_status,
+            p.audit_status,
+            p.view_count,
+            (
+                SELECT COUNT(1)
+                FROM uc_collection uc
+                WHERE uc.target_type = 'PROJECT'
+                  AND uc.target_id = p.id
+            ) AS collect_count,
+            (
+                SELECT COUNT(1)
+                FROM uc_comment cm
+                WHERE cm.target_type = 'PROJECT'
+                  AND cm.target_id = p.id
+                  AND cm.status = 1
+                  AND cm.deleted = 0
+            ) AS comment_count,
+            (
+                SELECT COALESCE(ROUND(AVG(cm.score), 1), 0)
+                FROM uc_comment cm
+                WHERE cm.target_type = 'PROJECT'
+                  AND cm.target_id = p.id
+                  AND cm.status = 1
+                  AND cm.deleted = 0
+                  AND cm.score IS NOT NULL
+            ) AS score_avg,
+            p.longitude,
+            p.latitude,
+            p.create_time,
+            p.update_time
         FROM ich_project p
         LEFT JOIN sys_category c  ON p.category_id = c.id  AND c.deleted = 0
         LEFT JOIN sys_level    sl ON p.level_code   = sl.code AND sl.deleted = 0
         LEFT JOIN sys_region   r  ON p.region_code  = r.code
         WHERE p.id = #{id} AND p.deleted = 0
     </select>
+
+    <select id="countCollectionsByProjectId" resultType="java.lang.Integer">
+        SELECT COUNT(1)
+        FROM uc_collection
+        WHERE target_type = 'PROJECT'
+          AND target_id = #{projectId}
+    </select>
+
+    <select id="countCommentsByProjectId" resultType="java.lang.Integer">
+        SELECT COUNT(1)
+        FROM uc_comment
+        WHERE target_type = 'PROJECT'
+          AND target_id = #{projectId}
+          AND status = 1
+          AND deleted = 0
+    </select>
+
+    <select id="calcAverageScoreByProjectId" resultType="java.math.BigDecimal">
+        SELECT COALESCE(ROUND(AVG(score), 1), 0)
+        FROM uc_comment
+        WHERE target_type = 'PROJECT'
+          AND target_id = #{projectId}
+          AND status = 1
+          AND deleted = 0
+          AND score IS NOT NULL
+    </select>
+
+    <update id="increaseViewCount">
+        UPDATE ich_project
+        SET view_count = COALESCE(view_count, 0) + 1
+        WHERE id = #{projectId}
+          AND deleted = 0
+    </update>
 
 </mapper>

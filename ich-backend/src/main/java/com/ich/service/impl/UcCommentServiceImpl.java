@@ -22,8 +22,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
-
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -38,7 +36,7 @@ public class UcCommentServiceImpl extends ServiceImpl<UcCommentMapper, UcComment
     @Override
     public PageResult<UcCommentVO> getCommentPage(UcCommentQueryDTO queryDTO) {
         Page<UcComment> page = new Page<>(queryDTO.getCurrent(), queryDTO.getSize());
-        
+
         LambdaQueryWrapper<UcComment> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(StrUtil.isNotBlank(queryDTO.getTargetType()), UcComment::getTargetType, queryDTO.getTargetType())
                .eq(queryDTO.getTargetId() != null, UcComment::getTargetId, queryDTO.getTargetId())
@@ -48,12 +46,11 @@ public class UcCommentServiceImpl extends ServiceImpl<UcCommentMapper, UcComment
 
         Page<UcComment> commentPage = this.page(page, wrapper);
         List<UcComment> records = commentPage.getRecords();
-        
+
         if (records.isEmpty()) {
             return new PageResult<>(commentPage.getTotal(), List.of());
         }
 
-        // 批量查询用户信息转 VO
         List<Long> userIds = records.stream().map(UcComment::getUserId).distinct().collect(Collectors.toList());
         List<SysUser> users = sysUserService.listByIds(userIds);
         Map<Long, SysUser> userMap = users.stream().collect(Collectors.toMap(SysUser::getId, u -> u));
@@ -79,11 +76,15 @@ public class UcCommentServiceImpl extends ServiceImpl<UcCommentMapper, UcComment
         comment.setId(id);
         comment.setStatus(status);
         this.updateById(comment);
+        UcComment savedComment = this.getById(id);
+        if (savedComment != null) {
+            syncProjectCommentStats(savedComment.getTargetType(), savedComment.getTargetId());
+        }
     }
 
     @Override
     public PageResult<UcCommentVO> getPublicCommentPage(UcCommentQueryDTO queryDTO) {
-        queryDTO.setStatus(1); // 仅查询正常显示状态的评论
+        queryDTO.setStatus(1);
         return getCommentPage(queryDTO);
     }
 
@@ -96,29 +97,21 @@ public class UcCommentServiceImpl extends ServiceImpl<UcCommentMapper, UcComment
         comment.setContent(dto.getContent());
         comment.setScore(dto.getScore());
         comment.setParentId(dto.getParentId());
-        comment.setStatus(1); // 默认正常
+        comment.setStatus(1);
         comment.setUserId(UserContext.getUserId());
         this.save(comment);
+        syncProjectCommentStats(dto.getTargetType(), dto.getTargetId());
+    }
 
-        // 如果是对项目的评分评论，更新项目平均分
-        if ("PROJECT".equals(dto.getTargetType())) {
-            IchProject project = projectMapper.selectById(dto.getTargetId());
-            if (project != null) {
-                int currentCount = project.getCommentCount() != null ? project.getCommentCount() : 0;
-                BigDecimal currentScore = project.getScoreAvg() != null ? project.getScoreAvg() : BigDecimal.ZERO;
-                
-                int newCount = currentCount + 1;
-                BigDecimal totalScore = currentScore.multiply(new BigDecimal(currentCount));
-                
-                BigDecimal addScore = dto.getScore() != null ? new BigDecimal(dto.getScore()) : BigDecimal.valueOf(5); // 没打分默认5星算
-                BigDecimal newAvgScore = totalScore.add(addScore).divide(new BigDecimal(newCount), 1, RoundingMode.HALF_UP);
-
-                IchProject updateObj = new IchProject();
-                updateObj.setId(project.getId());
-                updateObj.setCommentCount(newCount);
-                updateObj.setScoreAvg(newAvgScore);
-                projectMapper.updateById(updateObj);
-            }
+    private void syncProjectCommentStats(String targetType, Long targetId) {
+        if (!"PROJECT".equals(targetType) || targetId == null) {
+            return;
         }
+        IchProject updateObj = new IchProject();
+        updateObj.setId(targetId);
+        updateObj.setCommentCount(projectMapper.countCommentsByProjectId(targetId));
+        BigDecimal avgScore = projectMapper.calcAverageScoreByProjectId(targetId);
+        updateObj.setScoreAvg(avgScore == null ? BigDecimal.ZERO : avgScore);
+        projectMapper.updateById(updateObj);
     }
 }

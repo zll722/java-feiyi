@@ -40,6 +40,7 @@ public class WebMvcConfig implements WebMvcConfigurer {
                         "/api/portal/announcements/**",
                         "/api/portal/comments/**",
                         "/api/portal/comments",
+                        "/api/portal/home/stats",
                         "/files/**",
                         "/error"
                 );

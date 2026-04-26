@@ -42,6 +42,24 @@
           AND deleted        = 0
     </select>
 
+    <select id="countActivePortalUsers" resultType="long">
+        SELECT COUNT(DISTINCT user_id)
+        FROM (
+            SELECT user_id FROM ich_enrollment
+            UNION ALL
+            SELECT user_id FROM uc_collection
+            UNION ALL
+            SELECT user_id FROM uc_comment WHERE deleted = 0
+            UNION ALL
+            SELECT reporter_id AS user_id FROM ich_clue WHERE deleted = 0
+            UNION ALL
+            SELECT user_id FROM uc_consultation WHERE deleted = 0
+            UNION ALL
+            SELECT user_id FROM uc_ugc_content WHERE deleted = 0
+        ) t
+        WHERE user_id IS NOT NULL
+    </select>
+
     <!-- ====================================================== -->
     <!-- 非遗项目 — 各地级市分布                                  -->
     <!-- 用于 ECharts 地图（map）与柱状图（bar）                  -->

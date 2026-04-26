@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.util.AntPathMatcher;
 import org.springframework.util.StringUtils;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -16,6 +17,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * 鉴权拦截器
@@ -34,48 +36,57 @@ import java.util.Arrays;
 @RequiredArgsConstructor
 public class AuthenticationInterceptor implements HandlerInterceptor {
 
-    private final JwtUtil      jwtUtil;
+    private static final List<String> PUBLIC_PATHS = List.of(
+            "/api/auth/login",
+            "/api/auth/register",
+            "/api/portal/**",
+            "/files/**",
+            "/error"
+    );
+
+    private final JwtUtil jwtUtil;
     private final ObjectMapper objectMapper;
+    private final AntPathMatcher antPathMatcher = new AntPathMatcher();
 
     @Override
     public boolean preHandle(HttpServletRequest request,
                              HttpServletResponse response,
                              Object handler) throws Exception {
 
-        // 非 Controller 方法（如静态资源）直接放行
         if (!(handler instanceof HandlerMethod handlerMethod)) {
             return true;
         }
 
-        // ① 从请求头中提取 Token
+        String requestPath = request.getRequestURI();
+        if (isPublicPath(requestPath)) {
+            return true;
+        }
+
         String token = resolveToken(request);
         if (!StringUtils.hasText(token)) {
             writeJson(response, Result.fail(ResultCode.UNAUTHORIZED));
             return false;
         }
 
-        // ② 校验并解析 Token（无效/过期抛出 BusinessException，在此捕获）
-        Long   userId;
+        Long userId;
         String role;
         try {
             userId = jwtUtil.getUserId(token);
-            role   = jwtUtil.getRole(token);
+            role = jwtUtil.getRole(token);
         } catch (Exception e) {
             writeJson(response, Result.fail(ResultCode.UNAUTHORIZED.getCode(), e.getMessage()));
             return false;
         }
 
-        // ③ 将用户信息存入 ThreadLocal 供 Service 层使用
         UserContext.set(userId, role);
 
-        // ④ 检查 @RequireRole 注解（方法级优先于类级）
         RequireRole requireRole = handlerMethod.getMethodAnnotation(RequireRole.class);
         if (requireRole == null) {
             requireRole = handlerMethod.getBeanType().getAnnotation(RequireRole.class);
         }
         if (requireRole != null) {
             String[] allowedRoles = requireRole.value();
-            boolean  hasRole      = Arrays.asList(allowedRoles).contains(role);
+            boolean hasRole = Arrays.asList(allowedRoles).contains(role);
             if (!hasRole) {
                 log.warn("用户 [id={}, role={}] 越权访问 [{}]，要求角色: {}",
                         userId, role, request.getRequestURI(), Arrays.toString(allowedRoles));
@@ -92,11 +103,13 @@ public class AuthenticationInterceptor implements HandlerInterceptor {
     public void afterCompletion(HttpServletRequest request,
                                 HttpServletResponse response,
                                 Object handler, Exception ex) {
-        // 请求结束后清理 ThreadLocal，防止内存泄漏
         UserContext.clear();
     }
 
-    /** 从 Authorization: Bearer <token> 中提取 token */
+    private boolean isPublicPath(String requestPath) {
+        return PUBLIC_PATHS.stream().anyMatch(pattern -> antPathMatcher.match(pattern, requestPath));
+    }
+
     private String resolveToken(HttpServletRequest request) {
         String bearerToken = request.getHeader("Authorization");
         if (StringUtils.hasText(bearerToken) && bearerToken.startsWith("Bearer ")) {
@@ -105,7 +118,6 @@ public class AuthenticationInterceptor implements HandlerInterceptor {
         return null;
     }
 
-    /** 直接写入 JSON 响应（拦截器中无法使用 @ResponseBody） */
     private void writeJson(HttpServletResponse response, Result<?> result) throws IOException {
         response.setStatus(HttpServletResponse.SC_OK);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);

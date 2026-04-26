@@ -283,11 +283,12 @@ import { ref, onMounted } from 'vue'
 import { ArrowRight, Collection, Location, Calendar } from '@element-plus/icons-vue'
 import request from '@/utils/request'
 import { getPortalAnnouncements } from '@/api/portalAnnouncement'
+import { getPortalHomeStats } from '@/api/portalHome'
 
 const defaultProjectImg = 'https://cube.elemecdn.com/6/94/4d3ea53c084bad6931a56d5158a48jpeg.jpeg'
 const defaultAvatar = 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'
 
-const stats = ref({ projects: '200+', inheritors: '120+', activities: '50+', users: '5000+' })
+const stats = ref({ projects: 0, inheritors: 0, activities: 0, users: 0 })
 
 const bannerLoading = ref(true)
 const banners = ref<any[]>([])
@@ -300,6 +301,20 @@ const loadBanners = async () => {
     banners.value = []
   } finally {
     bannerLoading.value = false
+  }
+}
+
+const loadStats = async () => {
+  try {
+    const res: any = await getPortalHomeStats()
+    stats.value = {
+      projects: Number(res?.projects || 0),
+      inheritors: Number(res?.inheritors || 0),
+      activities: Number(res?.activities || 0),
+      users: Number(res?.users || 0)
+    }
+  } catch (e) {
+    stats.value = { projects: 0, inheritors: 0, activities: 0, users: 0 }
   }
 }
 
@@ -383,6 +398,7 @@ const activityStatusLabel = (s: string) => {
 }
 
 onMounted(() => {
+  loadStats()
   loadBanners()
   loadProjects()
   loadAnnouncements()

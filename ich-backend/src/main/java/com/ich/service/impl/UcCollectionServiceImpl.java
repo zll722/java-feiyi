@@ -35,7 +35,7 @@ public class UcCollectionServiceImpl implements UcCollectionService {
     @Override
     public PageResult<UcCollectionVO> pageQueryMyCollections(UcCollectionQueryDTO dto) {
         Long userId = UserContext.getUserId();
-        
+
         LambdaQueryWrapper<UcCollection> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(UcCollection::getUserId, userId);
         if (StringUtils.hasText(dto.getTargetType())) {
@@ -54,7 +54,6 @@ public class UcCollectionServiceImpl implements UcCollectionService {
             vo.setTargetId(c.getTargetId());
             vo.setCreateTime(c.getCreateTime());
 
-            // Fill target info depending on type
             if ("PROJECT".equals(c.getTargetType())) {
                 IchProject p = projectMapper.selectById(c.getTargetId());
                 if (p != null) {
@@ -66,18 +65,16 @@ public class UcCollectionServiceImpl implements UcCollectionService {
                 InheritorProfile p = profileMapper.selectById(c.getTargetId());
                 if (p != null) {
                     vo.setTargetName(p.getRealName());
-                    vo.setTargetCover(p.getCertUrl()); // Using cert as we don't have avatar
+                    vo.setTargetCover(p.getCertUrl());
                     vo.setTargetDesc(p.getSpecialty());
                 }
             } else if ("ARTWORK".equals(c.getTargetType())) {
                 InheritorArtwork a = artworkMapper.selectById(c.getTargetId());
                 if (a != null) {
                     vo.setTargetName(a.getTitle());
-                    // Extract first image from JSON array
                     String cover = "";
                     if (a.getImages() != null && a.getImages().startsWith("[")) {
                         try {
-                           // Simplistic parsing for display
                            String[] arr = a.getImages().replace("[","").replace("]","").replace("\"","").split(",");
                            if(arr.length > 0) cover = arr[0].trim();
                         } catch(Exception e) {}
@@ -107,18 +104,18 @@ public class UcCollectionServiceImpl implements UcCollectionService {
         wrapper.eq(UcCollection::getUserId, userId)
                .eq(UcCollection::getTargetType, targetType)
                .eq(UcCollection::getTargetId, targetId);
-               
+
         UcCollection exist = collectionMapper.selectOne(wrapper);
         if (exist == null) {
-            // Add
             UcCollection c = new UcCollection();
             c.setUserId(userId);
             c.setTargetType(targetType);
             c.setTargetId(targetId);
             collectionMapper.insert(c);
+            syncProjectCollectCount(targetType, targetId);
         } else {
-            // Remove
             collectionMapper.deleteById(exist.getId());
+            syncProjectCollectCount(targetType, targetId);
         }
     }
 
@@ -130,5 +127,15 @@ public class UcCollectionServiceImpl implements UcCollectionService {
                 .eq(UcCollection::getTargetType, targetType)
                 .eq(UcCollection::getTargetId, targetId));
         return count > 0;
+    }
+
+    private void syncProjectCollectCount(String targetType, Long targetId) {
+        if (!"PROJECT".equals(targetType) || targetId == null) {
+            return;
+        }
+        IchProject updateObj = new IchProject();
+        updateObj.setId(targetId);
+        updateObj.setCollectCount(projectMapper.countCollectionsByProjectId(targetId));
+        projectMapper.updateById(updateObj);
     }
 }

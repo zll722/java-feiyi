@@ -2,6 +2,7 @@ package com.ich.service.impl;
 
 import com.ich.mapper.DashboardMapper;
 import com.ich.vo.DashboardVO;
+import com.ich.vo.PortalHomeStatsVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -39,6 +40,15 @@ public class DashboardService {
         vo.setInheritorByAge(dashboardMapper.inheritorCountByAge());
         vo.setInheritorByLevel(dashboardMapper.inheritorCountByLevel());
 
+        return vo;
+    }
+
+    public PortalHomeStatsVO getPortalHomeStats() {
+        PortalHomeStatsVO vo = new PortalHomeStatsVO();
+        vo.setProjects(dashboardMapper.countApprovedProjects());
+        vo.setInheritors(dashboardMapper.countApprovedInheritors());
+        vo.setActivities(dashboardMapper.countPublishedActivities());
+        vo.setUsers(dashboardMapper.countActivePortalUsers());
         return vo;
     }
 
