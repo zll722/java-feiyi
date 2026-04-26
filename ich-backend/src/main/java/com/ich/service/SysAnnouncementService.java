@@ -6,6 +6,8 @@ import com.ich.dto.SysAnnouncementDTO;
 import com.ich.dto.SysAnnouncementQueryDTO;
 import com.ich.entity.SysAnnouncement;
 
+import java.util.List;
+
 public interface SysAnnouncementService extends IService<SysAnnouncement> {
     
     PageResult<SysAnnouncement> getAnnouncementPage(SysAnnouncementQueryDTO queryDTO);
@@ -17,4 +19,9 @@ public interface SysAnnouncementService extends IService<SysAnnouncement> {
     void deleteAnnouncement(Long id);
     
     void updateStatus(Long id, Integer status);
+
+    List<SysAnnouncement> listPortalAnnouncements();
+
+    SysAnnouncement getPortalAnnouncementDetail(Long id);
 }
+

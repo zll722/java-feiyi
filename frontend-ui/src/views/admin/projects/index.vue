@@ -1,15 +1,13 @@
 <template>
   <div class="project-manage-container">
-    <!-- 顶部检索区 (无边框卡片 + 弥散阴影) -->
     <el-card class="filter-card">
       <el-form :inline="true" :model="queryParams" class="demo-form-inline">
         <el-form-item label="项目名称">
           <el-input v-model="queryParams.name" placeholder="检索非遗项目" clearable />
         </el-form-item>
-        
+
         <el-form-item label="所属类别">
           <el-select v-model="queryParams.categoryId" placeholder="全部分类" clearable style="width: 160px">
-            <!-- 演示写死，实际需拉取字典接口 -->
             <el-option label="传统技艺" :value="8" />
             <el-option label="传统美术" :value="7" />
             <el-option label="民俗" :value="10" />
@@ -24,7 +22,7 @@
             <el-option label="县级" value="COUNTY" />
           </el-select>
         </el-form-item>
-        
+
         <el-form-item label="审核状态">
           <el-select v-model="queryParams.auditStatus" placeholder="全部状态" clearable style="width: 140px">
             <el-option label="待审核" value="PENDING" />
@@ -41,21 +39,19 @@
       </el-form>
     </el-card>
 
-    <!-- 网格卡片流数据展示区 (瀑布流卡片) -->
     <div v-loading="loading" class="grid-container">
       <div v-if="projectList.length === 0" class="empty-state">
         <el-empty description="暂无非遗项目数据" />
       </div>
-      
+
       <el-row :gutter="20">
         <el-col :xs="24" :sm="12" :md="8" :lg="6" :xl="6" v-for="item in projectList" :key="item.id" class="grid-item">
-          <!-- 自定义类 hover-card 赋予轻微上浮和主要投影动画 -->
           <el-card class="project-card hover-card" :body-style="{ padding: '0px' }">
             <div class="card-cover">
               <div v-if="!item.coverImage" class="cover-placeholder" :class="getLevelColorClass(item.level)">
                 <span class="level-badge">{{ getLevelText(item.level) }}</span>
               </div>
-              <el-image v-else :src="item.coverImage" class="real-cover" fit="cover">
+              <el-image v-else :src="normalizeImageUrl(item.coverImage)" class="real-cover" fit="cover">
                 <template #error>
                   <div class="cover-placeholder" :class="getLevelColorClass(item.level)">
                     <span class="level-badge">{{ getLevelText(item.level) }}</span>
@@ -75,13 +71,12 @@
                 <span class="divider">|</span>
                 <span>地区: {{ item.regionName || '全省' }}</span>
               </p>
-              
-              <!-- 标签列表 -->
+
               <div class="tag-list" v-if="item.tags && item.tags.length > 0">
                 <el-tag v-for="tag in item.tags.slice(0, 3)" :key="tag" size="small" type="info" class="meta-tag">{{ tag }}</el-tag>
                 <span v-if="item.tags.length > 3" class="more-tag">...</span>
               </div>
-              
+
               <div class="card-actions">
                 <el-tooltip content="编辑项目" placement="top">
                   <el-button link type="primary" :icon="Edit" @click="openEditDrawer(item)" />
@@ -99,7 +94,6 @@
       </el-row>
     </div>
 
-    <!-- 分页器 -->
     <div class="pagination-container">
       <el-pagination
         v-model:current-page="queryParams.current"
@@ -112,11 +106,10 @@
       />
     </div>
 
-    <!-- 侧边抽屉表单 (代替传统 Dialog) -->
     <el-drawer
       v-model="drawerVisible"
       :title="dialogTitle"
-      size="600px"
+      size="720px"
       :destroy-on-close="true"
     >
       <div class="drawer-content">
@@ -142,28 +135,82 @@
               <el-option label="县级" value="COUNTY" />
             </el-select>
           </el-form-item>
-          <el-form-item label="所属地区（行政编码）" prop="regionCode">
+          <el-form-item label="所属地区" prop="regionCode">
             <el-input v-model="form.regionCode" placeholder="如 370000（山东省）" />
           </el-form-item>
           <el-form-item label="封面图片" prop="coverImage">
             <el-upload
-              class="avatar-uploader"
+              class="cover-uploader"
               action="/api/media/upload?type=IMAGE"
               :headers="uploadHeaders"
               :show-file-list="false"
               :on-success="handleUploadSuccess"
               :before-upload="beforeUpload"
             >
-              <img v-if="form.coverImage" :src="form.coverImage" class="avatar" style="width: 160px; height: 120px; object-fit: cover; border: 1px dashed #d9d9d9; border-radius: 6px;" />
-              <el-icon v-else class="avatar-uploader-icon" style="font-size: 28px; width: 160px; height: 120px; border: 1px dashed #d9d9d9; border-radius: 6px; line-height: 120px; text-align: center; cursor: pointer; color: #8c939d;"><Plus /></el-icon>
+              <img v-if="form.coverImage" :src="normalizeImageUrl(form.coverImage)" class="cover-image" />
+              <div v-else class="upload-box cover-box">
+                <el-icon class="upload-icon"><Plus /></el-icon>
+                <div class="upload-text">上传封面</div>
+                <div class="upload-tip">支持 JPG / PNG / GIF / WEBP，单张不超过 5MB</div>
+              </div>
             </el-upload>
           </el-form-item>
+
+          <div class="craft-steps-block">
+            <div class="block-header">
+              <div>
+                <div class="block-title">工艺图解</div>
+                <div class="block-subtitle">按步骤配置标题、说明和配图，门户详情页会自动展示</div>
+              </div>
+              <el-button type="primary" plain @click="addCraftStep">新增步骤</el-button>
+            </div>
+
+            <div v-if="!form.craftSteps.length" class="empty-steps">
+              <el-empty description="暂未配置工艺步骤" />
+            </div>
+
+            <div v-else class="craft-step-list">
+              <div v-for="(step, index) in form.craftSteps" :key="index" class="craft-step-card">
+                <div class="craft-step-head">
+                  <span class="craft-step-badge">步骤 {{ index + 1 }}</span>
+                  <div class="craft-step-actions">
+                    <el-button link type="primary" :disabled="index === 0" @click="moveCraftStep(index, -1)">上移</el-button>
+                    <el-button link type="primary" :disabled="index === form.craftSteps.length - 1" @click="moveCraftStep(index, 1)">下移</el-button>
+                    <el-button link type="danger" @click="removeCraftStep(index)">删除</el-button>
+                  </div>
+                </div>
+                <el-form-item label="步骤标题">
+                  <el-input v-model="step.title" placeholder="如：选料、制胚、上色" />
+                </el-form-item>
+                <el-form-item label="步骤说明">
+                  <el-input v-model="step.content" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="请输入该步骤的说明" />
+                </el-form-item>
+                <el-form-item label="步骤配图">
+                  <el-upload
+                    class="step-uploader"
+                    action="/api/media/upload?type=IMAGE"
+                    :headers="uploadHeaders"
+                    :show-file-list="false"
+                    :before-upload="beforeUpload"
+                    :on-success="(res: any) => handleCraftStepUploadSuccess(res, index)"
+                  >
+                    <img v-if="step.imageUrl" :src="normalizeImageUrl(step.imageUrl)" class="step-image" />
+                    <div v-else class="upload-box step-box">
+                      <el-icon class="upload-icon"><Plus /></el-icon>
+                      <div class="upload-text">上传步骤图</div>
+                      <div class="upload-tip">建议横图，便于前台展示</div>
+                    </div>
+                  </el-upload>
+                </el-form-item>
+              </div>
+            </div>
+          </div>
         </el-form>
       </div>
       <template #footer>
         <div style="flex: auto">
           <el-button @click="drawerVisible = false">取消</el-button>
-          <el-button type="primary" @click="submitForm">确定提交</el-button>
+          <el-button type="primary" :loading="submitting" @click="submitForm">确定提交</el-button>
         </div>
       </template>
     </el-drawer>
@@ -171,13 +218,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, nextTick } from 'vue'
 import { Search, Refresh, Plus, Edit, Delete, Select } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import request from '@/utils/request'
 
-// ==== 数据与分页 ====
 const loading = ref(false)
+const submitting = ref(false)
 const projectList = ref<any[]>([])
 const total = ref(0)
 const queryParams = ref({
@@ -189,19 +236,21 @@ const queryParams = ref({
   auditStatus: ''
 })
 
-// ==== 抽屉表单相关 ====
 const drawerVisible = ref(false)
 const dialogTitle = ref('')
 const formRef = ref()
-const form = ref<any>({
+const createEmptyCraftStep = (stepNo = 1) => ({ stepNo, title: '', content: '', imageUrl: '' })
+const createEmptyForm = () => ({
   id: undefined,
   name: '',
   summary: '',
   categoryId: undefined,
   levelCode: '',
   regionCode: '',
-  coverImage: ''
+  coverImage: '',
+  craftSteps: [createEmptyCraftStep(1)]
 })
+const form = ref<any>(createEmptyForm())
 
 const rules = {
   name: [{ required: true, message: '项目名称不能为空', trigger: 'blur' }],
@@ -211,32 +260,66 @@ const rules = {
 }
 
 const uploadHeaders = {
-  Authorization: 'Bearer ' + localStorage.getItem('token')
+  Authorization: 'Bearer ' + (localStorage.getItem('token') || '')
+}
+
+const normalizeImageUrl = (url?: string) => {
+  if (!url) return ''
+  const trimmed = url.trim()
+  if (!trimmed) return ''
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed
+      .replace(/^http:\/\/localhost:8080/i, window.location.origin)
+      .replace(/^http:\/\/127\.0\.0\.1:8080/i, window.location.origin)
+  }
+  if (trimmed.startsWith('/')) {
+    return trimmed
+  }
+  return `/${trimmed}`
+}
+
+const normalizeCraftSteps = (steps?: any[]) => {
+  if (!Array.isArray(steps) || !steps.length) {
+    return [createEmptyCraftStep(1)]
+  }
+  return steps.map((step, index) => ({
+    stepNo: Number(step?.stepNo) || index + 1,
+    title: step?.title || '',
+    content: step?.content || '',
+    imageUrl: step?.imageUrl || ''
+  }))
 }
 
 const beforeUpload = (file: any) => {
-  const isImage = file.type === 'image/jpeg' || file.type === 'image/png' || file.type === 'image/gif'
+  const isImage = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'].includes(file.type)
   const isLt5M = file.size / 1024 / 1024 < 5
-  if (!isImage) ElMessage.error('上传图片只能是 JPG/PNG/GIF 格式!')
+  if (!isImage) ElMessage.error('上传图片只能是 JPG/PNG/GIF/WEBP 格式!')
   if (!isLt5M) ElMessage.error('不能超过 5MB!')
   return isImage && isLt5M
 }
 
 const handleUploadSuccess = (res: any) => {
   if (res.code === 200) {
-    form.value.coverImage = res.data.fileUrl || res.data
+    form.value.coverImage = normalizeImageUrl(res.data?.fileUrl || res.data)
     ElMessage.success('上传成功')
   } else {
     ElMessage.error(res.message || res.msg || '上传失败')
   }
 }
 
-// ==== 生命周期函数 ====
+const handleCraftStepUploadSuccess = (res: any, index: number) => {
+  if (res.code === 200) {
+    form.value.craftSteps[index].imageUrl = normalizeImageUrl(res.data?.fileUrl || res.data)
+    ElMessage.success('步骤图片上传成功')
+  } else {
+    ElMessage.error(res.message || res.msg || '上传失败')
+  }
+}
+
 onMounted(() => {
   getList()
 })
 
-// ==== 方法 ====
 const getList = async () => {
   loading.value = true
   try {
@@ -267,53 +350,107 @@ const resetQuery = () => {
   getList()
 }
 
-// 打开新增抽屉
-const openAddDrawer = () => {
+const resetFormState = async () => {
+  form.value = createEmptyForm()
+  await nextTick()
+  formRef.value?.clearValidate?.()
+}
+
+const openAddDrawer = async () => {
   dialogTitle.value = '新增非遗项目'
-  form.value = { id: undefined, name: '', summary: '', categoryId: undefined, levelCode: '', regionCode: '', coverImage: '' }
+  await resetFormState()
   drawerVisible.value = true
 }
 
-// 打开编辑抽屉：调用详情接口获取完整字段（列表VO不含categoryId/levelCode/regionCode）
 const openEditDrawer = async (row: any) => {
   dialogTitle.value = '编辑非遗项目'
-  drawerVisible.value = true
   try {
     const res: any = await request.get(`/api/admin/projects/${row.id}`)
     form.value = {
       id: res.id,
-      name: res.name,
+      name: res.name || '',
       summary: res.summary || '',
       categoryId: res.categoryId,
       levelCode: res.levelCode || '',
       regionCode: res.regionCode || '',
-      coverImage: res.coverImage || ''
+      coverImage: normalizeImageUrl(res.coverImage || ''),
+      craftSteps: normalizeCraftSteps(res.craftSteps)
     }
-  } catch {
-    ElMessage.error('获取项目详情失败')
+    drawerVisible.value = true
+    await nextTick()
+    formRef.value?.clearValidate?.()
+  } catch (error: any) {
+    ElMessage.error(error?.message || '获取项目详情失败')
   }
 }
 
-// 提交表单
-const submitForm = () => {
-  formRef.value.validate(async (valid: boolean) => {
-    if (valid) {
-      try {
-        if (form.value.id) {
-          await request.put(`/api/admin/projects/${form.value.id}`, form.value)
-          ElMessage.success('修改成功')
-        } else {
-          await request.post('/api/admin/projects', form.value)
-          ElMessage.success('新增成功')
-        }
-        drawerVisible.value = false
-        getList()
-      } catch (err) {}
-    }
-  })
+const addCraftStep = () => {
+  form.value.craftSteps.push(createEmptyCraftStep(form.value.craftSteps.length + 1))
 }
 
-// 审核通过操作
+const syncCraftStepNo = () => {
+  form.value.craftSteps = form.value.craftSteps.map((step: any, index: number) => ({
+    ...step,
+    stepNo: index + 1
+  }))
+}
+
+const removeCraftStep = (index: number) => {
+  form.value.craftSteps.splice(index, 1)
+  if (!form.value.craftSteps.length) {
+    form.value.craftSteps = [createEmptyCraftStep(1)]
+  }
+  syncCraftStepNo()
+}
+
+const moveCraftStep = (index: number, offset: number) => {
+  const target = index + offset
+  if (target < 0 || target >= form.value.craftSteps.length) return
+  const list = [...form.value.craftSteps]
+  const current = list[index]
+  list[index] = list[target]
+  list[target] = current
+  form.value.craftSteps = list
+  syncCraftStepNo()
+}
+
+const buildSubmitPayload = () => ({
+  ...form.value,
+  categoryId: String(form.value.categoryId ?? ''),
+  coverImage: form.value.coverImage || '',
+  craftSteps: form.value.craftSteps
+    .map((step: any, index: number) => ({
+      stepNo: index + 1,
+      title: step.title?.trim() || '',
+      content: step.content?.trim() || '',
+      imageUrl: step.imageUrl || ''
+    }))
+    .filter((step: any) => step.title || step.content || step.imageUrl)
+})
+
+const submitForm = async () => {
+  if (!formRef.value) return
+  const valid = await formRef.value.validate().catch(() => false)
+  if (!valid) return
+  submitting.value = true
+  try {
+    const payload = buildSubmitPayload()
+    if (form.value.id) {
+      await request.put(`/api/admin/projects/${form.value.id}`, payload)
+      ElMessage.success('修改成功')
+    } else {
+      await request.post('/api/admin/projects', payload)
+      ElMessage.success('新增成功')
+    }
+    drawerVisible.value = false
+    getList()
+  } catch (error: any) {
+    ElMessage.error(error?.message || '保存失败')
+  } finally {
+    submitting.value = false
+  }
+}
+
 const handleAudit = (id: number, status: string) => {
   ElMessageBox.confirm('确认审核通过该项目吗？', '审核提示', { type: 'warning' }).then(async () => {
     await request.post(`/api/admin/projects/${id}/audit`, { auditStatus: status })
@@ -322,7 +459,6 @@ const handleAudit = (id: number, status: string) => {
   }).catch(() => {})
 }
 
-// 删除项目
 const handleDelete = (id: number, name: string) => {
   ElMessageBox.confirm(`确认逻辑删除非遗项目 "${name}" 吗？`, '警告', { type: 'error' }).then(async () => {
     await request.delete(`/api/admin/projects/${id}`)
@@ -331,7 +467,6 @@ const handleDelete = (id: number, name: string) => {
   }).catch(() => {})
 }
 
-// ==== UI 渲染辅助方法 ====
 const getStatusType = (status: string) => {
   const map: Record<string, string> = {
     PENDING: 'warning',
@@ -360,7 +495,6 @@ const getLevelText = (level: string) => {
   return map[level] || '未知级别'
 }
 
-// 模拟封面纯色背景块
 const getLevelColorClass = (level: string) => {
   const map: Record<string, string> = {
     NATIONAL: 'bg-national',
@@ -383,8 +517,7 @@ const getLevelColorClass = (level: string) => {
 
 .filter-card {
   padding: 10px 0 0;
-  
-  /* 覆盖 el-form-item 底部 margin */
+
   :deep(.el-form-item) {
     margin-bottom: 16px;
   }
@@ -404,17 +537,16 @@ const getLevelColorClass = (level: string) => {
   margin-bottom: 20px;
 }
 
-/* 瀑布流卡片设计 */
 .project-card {
   height: 100%;
   display: flex;
   flex-direction: column;
-  
+
   .card-cover {
     height: 140px;
     position: relative;
     overflow: hidden;
-    
+
     .cover-placeholder {
       width: 100%;
       height: 100%;
@@ -423,14 +555,17 @@ const getLevelColorClass = (level: string) => {
       justify-content: flex-end;
       padding: 12px;
       position: relative;
-      
+
       &::after {
         content: '';
         position: absolute;
-        top: 0; left: 0; right: 0; bottom: 0;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
         background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, rgba(0,0,0,0.2) 100%);
       }
-      
+
       .level-badge {
         position: relative;
         z-index: 2;
@@ -442,13 +577,14 @@ const getLevelColorClass = (level: string) => {
         backdrop-filter: blur(4px);
       }
     }
-    
+
     .real-cover {
       width: 100%;
       height: 100%;
       position: absolute;
-      top: 0; left: 0;
-      
+      top: 0;
+      left: 0;
+
       :deep(.el-image__inner) {
         border-radius: $border-radius-base $border-radius-base 0 0;
         transition: transform 0.3s ease;
@@ -493,14 +629,16 @@ const getLevelColorClass = (level: string) => {
         color: $border-color;
       }
     }
-    
+
     .tag-list {
       margin-bottom: 16px;
+
       .meta-tag {
         margin-right: 6px;
         border: none;
         background-color: $bg-color;
       }
+
       .more-tag {
         font-size: 12px;
         color: $text-secondary;
@@ -517,11 +655,10 @@ const getLevelColorClass = (level: string) => {
   }
 }
 
-/* 占位背景色系方案（国风）*/
-.bg-national { background-color: #A0301C; } /* 故宫红深色 */
-.bg-provincial { background-color: #3C6370; } /* 苍筤青 */
-.bg-municipal { background-color: #6C5D4B; } /* 沉香褐 */
-.bg-county { background-color: #798D65; }    /* 柳染绿 */
+.bg-national { background-color: #A0301C; }
+.bg-provincial { background-color: #3C6370; }
+.bg-municipal { background-color: #6C5D4B; }
+.bg-county { background-color: #798D65; }
 .bg-normal { background-color: #DCD6C8; }
 
 .pagination-container {
@@ -530,7 +667,6 @@ const getLevelColorClass = (level: string) => {
   padding: 10px 0;
 }
 
-/* 抽屉样式调整 */
 :deep(.el-drawer) {
   .el-drawer__header {
     margin-bottom: 0;
@@ -540,8 +676,142 @@ const getLevelColorClass = (level: string) => {
     font-weight: 600;
     color: $primary-color;
   }
+
   .drawer-content {
     padding: 20px;
   }
+}
+
+.upload-box {
+  border: 1px dashed #d0d7de;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fcfcfd 0%, #f7f9fc 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &:hover {
+    border-color: #409eff;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(64, 158, 255, 0.12);
+  }
+}
+
+.upload-icon {
+  font-size: 24px;
+  color: #409eff;
+  margin-bottom: 10px;
+}
+
+.upload-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.upload-tip {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #909399;
+}
+
+.cover-box {
+  width: 220px;
+  height: 140px;
+}
+
+.cover-image {
+  width: 220px;
+  height: 140px;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 1px solid #e4e7ed;
+  display: block;
+}
+
+.craft-steps-block {
+  margin-top: 12px;
+  padding: 18px;
+  border-radius: 16px;
+  background: #faf8f4;
+  border: 1px solid #eee6d9;
+}
+
+.block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.block-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #303133;
+}
+
+.block-subtitle {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #909399;
+}
+
+.empty-steps {
+  padding: 10px 0;
+}
+
+.craft-step-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.craft-step-card {
+  padding: 16px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid #ebe5da;
+}
+
+.craft-step-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.craft-step-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(230, 162, 60, 0.12);
+  color: #c67a12;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.craft-step-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.step-box {
+  width: 220px;
+  height: 140px;
+}
+
+.step-image {
+  width: 220px;
+  height: 140px;
+  object-fit: cover;
+  border-radius: 14px;
+  border: 1px solid #e4e7ed;
+  display: block;
 }
 </style>

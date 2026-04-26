@@ -65,7 +65,27 @@
               <h3>传承记录 (日志)</h3>
               <div class="title-line"></div>
             </div>
-            <el-empty description="该传承人暂未发布日志" />
+            <div v-if="portalLogs.length" class="log-list">
+              <div v-for="log in portalLogs" :key="log.id" class="log-item">
+                <div class="log-head">
+                  <h4 class="log-title">{{ log.title }}</h4>
+                  <span class="log-time">{{ formatTime(log.createTime) }}</span>
+                </div>
+                <p class="log-project" v-if="log.projectName">关联项目：{{ log.projectName }}</p>
+                <div class="log-content">{{ log.content }}</div>
+                <div v-if="parseImages(log.images).length" class="log-images">
+                  <el-image
+                    v-for="img in parseImages(log.images)"
+                    :key="img"
+                    :src="img"
+                    :preview-src-list="parseImages(log.images)"
+                    fit="cover"
+                    class="log-image"
+                  />
+                </div>
+              </div>
+            </div>
+            <el-empty v-else description="该传承人暂未发布日志" />
           </section>
         </el-col>
         
@@ -116,17 +136,17 @@ import { useRoute, useRouter } from 'vue-router'
 import { Location, Tools, View, Star, ChatDotRound } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import request from '@/utils/request'
+import { getPortalInheritorLogs } from '@/api/portalInheritorLog'
 
 const route = useRoute()
 const router = useRouter()
 const loading = ref(false)
 const inheritorData = ref<any>(null)
+const portalLogs = ref<any[]>([])
 
-// 关注相关
 const isCollected = ref(false)
 const collecting = ref(false)
 
-// 咨询相关
 const consultDialogVisible = ref(false)
 const submittingConsult = ref(false)
 const consultFormRef = ref()
@@ -143,6 +163,17 @@ const loadProfile = async () => {
     const res: any = await request.get(`/api/portal/inheritors/${id}/profile`)
     inheritorData.value = res
   } catch(e) {} finally { loading.value = false }
+}
+
+const loadPortalLogs = async () => {
+  const id = route.params.id
+  if (!id) return
+  try {
+    const res: any = await getPortalInheritorLogs(id as string)
+    portalLogs.value = Array.isArray(res) ? res : []
+  } catch (e) {
+    portalLogs.value = []
+  }
 }
 
 const checkCollectionStatus = async () => {
@@ -162,7 +193,7 @@ const toggleCollection = async () => {
     router.push(`/login?redirect=${encodeURIComponent(route.fullPath)}`)
     return
   }
-  
+
   const id = route.params.id
   collecting.value = true
   try {
@@ -206,11 +237,23 @@ const submitConsult = () => {
   })
 }
 
+const parseImages = (images?: string) => {
+  if (!images) return []
+  try {
+    const parsed = JSON.parse(images)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return images.split(',').map(item => item.trim()).filter(Boolean)
+  }
+}
+
+const formatTime = (time?: string) => time ? time.replace('T', ' ').slice(0, 16) : ''
 const getLevelText = (code: string) => ({ NATIONAL: '国家级', PROVINCIAL: '省级', MUNICIPAL: '市级', COUNTY: '县级' }[code] || '未知')
 const getLevelColor = (code: string) => ({ NATIONAL: '#c0392b', PROVINCIAL: '#d35400', MUNICIPAL: '#27ae60', COUNTY: '#2980b9' }[code] || '#95a5a6')
 
 onMounted(() => {
   loadProfile()
+  loadPortalLogs()
   checkCollectionStatus()
 })
 </script>
@@ -270,6 +313,55 @@ onMounted(() => {
 
   .bio-text { font-size: 15px; line-height: 1.8; color: #555; text-align: justify; }
   .honor-text { font-size: 15px; line-height: 1.8; color: #555; :deep(p) { margin-bottom: 10px; } }
+  .log-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .log-item {
+    padding: 18px;
+    border-radius: 10px;
+    background: #fafafa;
+    border: 1px solid #f0f0f0;
+  }
+  .log-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .log-title {
+    margin: 0;
+    font-size: 16px;
+    color: #333;
+  }
+  .log-time {
+    color: #999;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .log-project {
+    margin: 0 0 10px;
+    color: #999;
+    font-size: 13px;
+  }
+  .log-content {
+    color: #555;
+    line-height: 1.8;
+    white-space: pre-wrap;
+  }
+  .log-images {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .log-image {
+    width: 140px;
+    height: 100px;
+    border-radius: 8px;
+    overflow: hidden;
+  }
 }
 
 .side-widget {

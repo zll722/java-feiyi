@@ -7,13 +7,9 @@ import lombok.Data;
 import java.math.BigDecimal;
 import java.util.List;
 
-/**
- * 非遗项目新增/修改 DTO
- */
 @Data
 public class IchProjectSaveDTO {
 
-    /** 修改时需要传入，新增时留空 */
     private Long id;
 
     @NotBlank(message = "项目名称不能为空")
@@ -38,12 +34,20 @@ public class IchProjectSaveDTO {
 
     private String coverImage;
 
-    /** 保护状态：GOOD/NORMAL/ENDANGERED */
     private String protectStatus;
 
     private BigDecimal longitude;
     private BigDecimal latitude;
 
-    /** 关联标签ID列表 */
     private List<Long> tagIds;
+
+    private List<CraftStepDTO> craftSteps;
+
+    @Data
+    public static class CraftStepDTO {
+        private Integer stepNo;
+        private String title;
+        private String content;
+        private String imageUrl;
+    }
 }

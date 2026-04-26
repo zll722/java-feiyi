@@ -134,6 +134,26 @@
       </div>
     </section>
 
+    <section class="section-wrap section-wrap--gray" v-if="announcements.length">
+      <div class="section-inner">
+        <div class="section-header">
+          <h2 class="section-title"><span class="bar"></span>系统公告</h2>
+        </div>
+        <div class="announcement-list">
+          <div class="announcement-card" v-for="item in announcements" :key="item.id" @click="openAnnouncement(item)">
+            <div class="announcement-main">
+              <div class="announcement-top">
+                <el-tag v-if="item.isTop === 1" size="small" type="danger">置顶</el-tag>
+                <h3 class="announcement-title">{{ item.title }}</h3>
+              </div>
+              <p class="announcement-content">{{ item.content }}</p>
+            </div>
+            <span class="announcement-time">{{ formatAnnouncementTime(item.createTime) }}</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ===================== 近期活动 ===================== -->
     <section class="section-wrap section-wrap--gray" id="activities">
       <div class="section-inner">
@@ -249,21 +269,26 @@
       </div>
     </section>
   </div>
+
+  <el-dialog v-model="announcementDialogVisible" :title="selectedAnnouncement?.title || '系统公告'" width="680px">
+    <div class="announcement-dialog-time" v-if="selectedAnnouncement?.createTime">
+      发布时间：{{ formatAnnouncementTime(selectedAnnouncement.createTime) }}
+    </div>
+    <div class="announcement-dialog-content">{{ selectedAnnouncement?.content }}</div>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { ArrowRight, Collection, Location, Calendar } from '@element-plus/icons-vue'
 import request from '@/utils/request'
+import { getPortalAnnouncements } from '@/api/portalAnnouncement'
 
-// =================== 默认图片 ===================
 const defaultProjectImg = 'https://cube.elemecdn.com/6/94/4d3ea53c084bad6931a56d5158a48jpeg.jpeg'
 const defaultAvatar = 'https://cube.elemecdn.com/3/7c/3ea6beec64369c2642b92c6726f1epng.png'
 
-// =================== 统计数据 ===================
 const stats = ref({ projects: '200+', inheritors: '120+', activities: '50+', users: '5000+' })
 
-// =================== 轮播图 ===================
 const bannerLoading = ref(true)
 const banners = ref<any[]>([])
 const loadBanners = async () => {
@@ -271,11 +296,13 @@ const loadBanners = async () => {
   try {
     const res: any = await request.get('/api/portal/banners')
     banners.value = Array.isArray(res) ? res : []
-  } catch (e) { banners.value = [] }
-  finally { bannerLoading.value = false }
+  } catch (e) {
+    banners.value = []
+  } finally {
+    bannerLoading.value = false
+  }
 }
 
-// =================== 非遗项目 ===================
 const projectLoading = ref(true)
 const projects = ref<any[]>([])
 const loadProjects = async () => {
@@ -283,11 +310,29 @@ const loadProjects = async () => {
   try {
     const res: any = await request.get('/api/portal/projects', { params: { current: 1, size: 6 } })
     projects.value = res?.records || []
-  } catch (e) { projects.value = [] }
-  finally { projectLoading.value = false }
+  } catch (e) {
+    projects.value = []
+  } finally {
+    projectLoading.value = false
+  }
 }
 
-// =================== 近期活动 ===================
+const announcements = ref<any[]>([])
+const announcementDialogVisible = ref(false)
+const selectedAnnouncement = ref<any>(null)
+const loadAnnouncements = async () => {
+  try {
+    const res: any = await getPortalAnnouncements()
+    announcements.value = Array.isArray(res) ? res : []
+  } catch (e) {
+    announcements.value = []
+  }
+}
+const openAnnouncement = (item: any) => {
+  selectedAnnouncement.value = item
+  announcementDialogVisible.value = true
+}
+
 const activityLoading = ref(true)
 const activities = ref<any[]>([])
 const loadActivities = async () => {
@@ -295,11 +340,13 @@ const loadActivities = async () => {
   try {
     const res: any = await request.get('/api/portal/activities', { params: { current: 1, size: 4 } })
     activities.value = res?.records || []
-  } catch (e) { activities.value = [] }
-  finally { activityLoading.value = false }
+  } catch (e) {
+    activities.value = []
+  } finally {
+    activityLoading.value = false
+  }
 }
 
-// =================== 传承人 ===================
 const inheritorLoading = ref(true)
 const inheritors = ref<any[]>([])
 const loadInheritors = async () => {
@@ -307,13 +354,16 @@ const loadInheritors = async () => {
   try {
     const res: any = await request.get('/api/portal/inheritors', { params: { current: 1, size: 6 } })
     inheritors.value = res?.records || []
-  } catch (e) { inheritors.value = [] }
-  finally { inheritorLoading.value = false }
+  } catch (e) {
+    inheritors.value = []
+  } finally {
+    inheritorLoading.value = false
+  }
 }
 
-// =================== 工具函数 ===================
 const formatMonth = (t: string) => t ? new Date(t).toLocaleDateString('zh-CN', { month: 'short' }).replace('月', '') + '月' : '--'
 const formatDay = (t: string) => t ? new Date(t).getDate().toString().padStart(2, '0') : '--'
+const formatAnnouncementTime = (t: string) => t ? t.replace('T', ' ').slice(0, 16) : ''
 
 const levelTagType = (level: string): any => {
   const map: Record<string, string> = { NATIONAL: 'danger', PROVINCIAL: 'warning', MUNICIPAL: 'success', COUNTY: 'info' }
@@ -335,6 +385,7 @@ const activityStatusLabel = (s: string) => {
 onMounted(() => {
   loadBanners()
   loadProjects()
+  loadAnnouncements()
   loadActivities()
   loadInheritors()
 })
@@ -406,6 +457,39 @@ onMounted(() => {
 }
 
 // =================== Project Grid ===================
+.announcement-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+.announcement-card {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: #fff;
+  cursor: pointer;
+  transition: all .2s ease;
+  box-shadow: 0 6px 18px rgba(0,0,0,.05);
+  &:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(0,0,0,.08); }
+}
+.announcement-main { flex: 1; min-width: 0; }
+.announcement-top { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.announcement-title { margin: 0; font-size: 18px; color: #2c3e50; }
+.announcement-content {
+  margin: 0;
+  color: #666;
+  line-height: 1.8;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.announcement-time { color: #999; font-size: 13px; white-space: nowrap; }
+.announcement-dialog-time { margin-bottom: 12px; color: #999; font-size: 13px; }
+.announcement-dialog-content { color: #555; line-height: 1.9; white-space: pre-wrap; }
+
 .project-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

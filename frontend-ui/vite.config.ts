@@ -2,7 +2,6 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
 
-// https://vite.dev/config/
 export default defineConfig({
   plugins: [vue()],
   resolve: {
@@ -13,8 +12,6 @@ export default defineConfig({
   css: {
     preprocessorOptions: {
       scss: {
-        // Silence Sass deprecation warnings (legacy-js-api, @import, color-functions)
-        // These are coming from Element Plus internals and existing code
         silenceDeprecations: ['legacy-js-api', 'import', 'global-builtin', 'color-functions']
       }
     }

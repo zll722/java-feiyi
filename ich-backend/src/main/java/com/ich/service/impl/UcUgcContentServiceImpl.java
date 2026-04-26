@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.ich.common.PageResult;
 import com.ich.dto.UcUgcContentQueryDTO;
+import com.ich.dto.UcUgcSubmitDTO;
 import com.ich.entity.IchProject;
 import com.ich.entity.SysUser;
 import com.ich.entity.UcUgcContent;
@@ -33,16 +34,16 @@ public class UcUgcContentServiceImpl extends ServiceImpl<UcUgcContentMapper, UcU
     @Override
     public PageResult<UcUgcContentVO> getUgcPage(UcUgcContentQueryDTO queryDTO) {
         Page<UcUgcContent> page = new Page<>(queryDTO.getCurrent(), queryDTO.getSize());
-        
+
         LambdaQueryWrapper<UcUgcContent> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(queryDTO.getProjectId() != null, UcUgcContent::getProjectId, queryDTO.getProjectId())
-               .eq(StrUtil.isNotBlank(queryDTO.getType()), UcUgcContent::getType, queryDTO.getType())
-               .eq(queryDTO.getStatus() != null, UcUgcContent::getStatus, queryDTO.getStatus())
-               .orderByDesc(UcUgcContent::getCreateTime);
+                .eq(StrUtil.isNotBlank(queryDTO.getType()), UcUgcContent::getType, queryDTO.getType())
+                .eq(queryDTO.getStatus() != null, UcUgcContent::getStatus, queryDTO.getStatus())
+                .orderByDesc(UcUgcContent::getCreateTime);
 
         Page<UcUgcContent> ugcPage = this.page(page, wrapper);
         List<UcUgcContent> records = ugcPage.getRecords();
-        
+
         if (records.isEmpty()) {
             return new PageResult<>(ugcPage.getTotal(), Collections.emptyList());
         }
@@ -51,13 +52,13 @@ public class UcUgcContentServiceImpl extends ServiceImpl<UcUgcContentMapper, UcU
         List<SysUser> users = sysUserService.listByIds(userIds);
         Map<Long, SysUser> userMap = users.stream().collect(Collectors.toMap(SysUser::getId, u -> u));
 
-        List<Long> projectIds = records.stream().map(UcUgcContent::getProjectId).distinct().collect(Collectors.toList());
-        List<IchProject> projects = ichProjectService.listByIds(projectIds);
+        List<Long> projectIds = records.stream().map(UcUgcContent::getProjectId).filter(id -> id != null).distinct().collect(Collectors.toList());
+        List<IchProject> projects = projectIds.isEmpty() ? Collections.emptyList() : ichProjectService.listByIds(projectIds);
         Map<Long, IchProject> projectMap = projects.stream().collect(Collectors.toMap(IchProject::getId, p -> p));
 
         List<UcUgcContentVO> voList = records.stream().map(ugc -> {
             UcUgcContentVO vo = BeanUtil.copyProperties(ugc, UcUgcContentVO.class);
-            
+
             SysUser u = userMap.get(ugc.getUserId());
             if (u != null) {
                 vo.setUsername(u.getNickname() != null ? u.getNickname() : u.getUsername());
@@ -70,7 +71,7 @@ public class UcUgcContentServiceImpl extends ServiceImpl<UcUgcContentMapper, UcU
             if (p != null) {
                 vo.setProjectName(p.getName());
             }
-            
+
             return vo;
         }).collect(Collectors.toList());
 
@@ -83,5 +84,40 @@ public class UcUgcContentServiceImpl extends ServiceImpl<UcUgcContentMapper, UcU
         content.setId(id);
         content.setStatus(status);
         this.updateById(content);
+    }
+
+    @Override
+    public Long submit(UcUgcSubmitDTO dto, Long userId) {
+        UcUgcContent content = BeanUtil.copyProperties(dto, UcUgcContent.class);
+        content.setUserId(userId);
+        content.setStatus(0);
+        this.save(content);
+        return content.getId();
+    }
+
+    @Override
+    public List<UcUgcContentVO> listPublicByProjectId(Long projectId) {
+        LambdaQueryWrapper<UcUgcContent> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(UcUgcContent::getProjectId, projectId)
+                .eq(UcUgcContent::getStatus, 1)
+                .orderByDesc(UcUgcContent::getCreateTime);
+        List<UcUgcContent> records = this.list(wrapper);
+        if (records.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<Long> userIds = records.stream().map(UcUgcContent::getUserId).distinct().collect(Collectors.toList());
+        List<SysUser> users = sysUserService.listByIds(userIds);
+        Map<Long, SysUser> userMap = users.stream().collect(Collectors.toMap(SysUser::getId, u -> u));
+        return records.stream().map(ugc -> {
+            UcUgcContentVO vo = BeanUtil.copyProperties(ugc, UcUgcContentVO.class);
+            SysUser user = userMap.get(ugc.getUserId());
+            if (user != null) {
+                vo.setUsername(user.getNickname() != null ? user.getNickname() : user.getUsername());
+                vo.setUserAvatar(user.getAvatar());
+            } else {
+                vo.setUsername("未命名用户");
+            }
+            return vo;
+        }).collect(Collectors.toList());
     }
 }

@@ -1,29 +1,31 @@
 package com.ich.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.ich.common.PageResult;
 import com.ich.common.ResultCode;
 import com.ich.dto.IchProjectQueryDTO;
 import com.ich.dto.IchProjectSaveDTO;
+import com.ich.entity.IchCraftStep;
+import com.ich.entity.IchMedia;
 import com.ich.entity.IchProject;
 import com.ich.exception.BusinessException;
+import com.ich.mapper.IchCraftStepMapper;
+import com.ich.mapper.IchMediaMapper;
 import com.ich.mapper.IchProjectMapper;
 import com.ich.security.UserContext;
 import com.ich.service.IchProjectService;
+import com.ich.vo.IchMediaVO;
 import com.ich.vo.IchProjectDetailVO;
 import com.ich.vo.IchProjectVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.ich.entity.IchMedia;
-import com.ich.mapper.IchMediaMapper;
-import com.ich.vo.IchMediaVO;
-import org.springframework.beans.BeanUtils;
 import java.util.stream.Collectors;
 
 /**
@@ -36,10 +38,10 @@ public class IchProjectServiceImpl implements IchProjectService {
 
     private final IchProjectMapper projectMapper;
     private final IchMediaMapper mediaMapper;
+    private final IchCraftStepMapper craftStepMapper;
 
     @Override
     public PageResult<IchProjectVO> pageQuery(IchProjectQueryDTO dto, boolean isPortal) {
-        // 前台门户固定只查已审核通过的项目
         String auditStatus = isPortal ? "APPROVED" : dto.getAuditStatus();
 
         Page<IchProjectVO> page = new Page<>(dto.getCurrent(), dto.getSize());
@@ -69,12 +71,26 @@ public class IchProjectServiceImpl implements IchProjectService {
         if (detail == null) {
             throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "非遗项目不存在");
         }
-        // 前台只允许查看已审核通过的项目
         if (isPortal && !"APPROVED".equals(detail.getAuditStatus())) {
             throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "非遗项目不存在或尚未通过审核");
         }
-        
-        // 补充多媒体资料
+
+        LambdaQueryWrapper<IchCraftStep> craftStepWrapper = new LambdaQueryWrapper<>();
+        craftStepWrapper.eq(IchCraftStep::getProjectId, id)
+                .orderByAsc(IchCraftStep::getStepNo)
+                .orderByAsc(IchCraftStep::getId);
+        List<IchCraftStep> craftSteps = craftStepMapper.selectList(craftStepWrapper);
+        if (craftSteps != null && !craftSteps.isEmpty()) {
+            detail.setCraftSteps(craftSteps.stream().map(step -> {
+                IchProjectDetailVO.CraftStepVO vo = new IchProjectDetailVO.CraftStepVO();
+                vo.setStepNo(step.getStepNo());
+                vo.setTitle(step.getTitle());
+                vo.setContent(step.getContent());
+                vo.setImageUrl(step.getImageUrl());
+                return vo;
+            }).collect(Collectors.toList()));
+        }
+
         LambdaQueryWrapper<IchMedia> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(IchMedia::getProjectId, id);
         if (isPortal) {
@@ -86,7 +102,7 @@ public class IchProjectServiceImpl implements IchProjectService {
             List<IchMediaVO> mediaVOs = mediaList.stream().map(m -> {
                 IchMediaVO vo = new IchMediaVO();
                 BeanUtils.copyProperties(m, vo);
-                vo.setType(m.getType()); // assuming string
+                vo.setType(m.getType());
                 return vo;
             }).collect(Collectors.toList());
             detail.setMediaList(mediaVOs);
@@ -101,7 +117,6 @@ public class IchProjectServiceImpl implements IchProjectService {
         IchProject project = buildEntityFromDTO(dto);
         project.setSubmitterId(UserContext.getUserId());
 
-        // 传承人提交的为待审核状态，管理员直接通过
         String role = UserContext.getRole();
         if ("ADMIN".equals(role)) {
             project.setAuditStatus("APPROVED");
@@ -109,6 +124,7 @@ public class IchProjectServiceImpl implements IchProjectService {
             project.setAuditStatus("PENDING");
         }
         projectMapper.insert(project);
+        saveCraftSteps(project.getId(), dto.getCraftSteps());
         log.info("新增非遗项目: id={}, name={}, role={}", project.getId(), project.getName(), role);
         return project.getId();
     }
@@ -126,6 +142,7 @@ public class IchProjectServiceImpl implements IchProjectService {
         IchProject project = buildEntityFromDTO(dto);
         project.setId(dto.getId());
         projectMapper.updateById(project);
+        saveCraftSteps(dto.getId(), dto.getCraftSteps());
     }
 
     @Override
@@ -135,7 +152,7 @@ public class IchProjectServiceImpl implements IchProjectService {
         if (exist == null) {
             throw new BusinessException(ResultCode.NOT_FOUND.getCode(), "非遗项目不存在");
         }
-        projectMapper.deleteById(id);   // MyBatis-Plus 自动逻辑删除
+        projectMapper.deleteById(id);
     }
 
     @Override
@@ -152,7 +169,6 @@ public class IchProjectServiceImpl implements IchProjectService {
         projectMapper.updateById(update);
     }
 
-    /** DTO → Entity 转换 */
     private IchProject buildEntityFromDTO(IchProjectSaveDTO dto) {
         IchProject p = new IchProject();
         p.setName(dto.getName());
@@ -173,5 +189,33 @@ public class IchProjectServiceImpl implements IchProjectService {
         p.setLongitude(dto.getLongitude());
         p.setLatitude(dto.getLatitude());
         return p;
+    }
+
+    private void saveCraftSteps(Long projectId, List<IchProjectSaveDTO.CraftStepDTO> craftSteps) {
+        LambdaQueryWrapper<IchCraftStep> deleteWrapper = new LambdaQueryWrapper<>();
+        deleteWrapper.eq(IchCraftStep::getProjectId, projectId);
+        craftStepMapper.delete(deleteWrapper);
+        if (craftSteps == null || craftSteps.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < craftSteps.size(); i++) {
+            IchProjectSaveDTO.CraftStepDTO stepDto = craftSteps.get(i);
+            if (stepDto == null) {
+                continue;
+            }
+            boolean hasContent = StringUtils.hasText(stepDto.getTitle())
+                    || StringUtils.hasText(stepDto.getContent())
+                    || StringUtils.hasText(stepDto.getImageUrl());
+            if (!hasContent) {
+                continue;
+            }
+            IchCraftStep step = new IchCraftStep();
+            step.setProjectId(projectId);
+            step.setStepNo(stepDto.getStepNo() != null ? stepDto.getStepNo() : i + 1);
+            step.setTitle(stepDto.getTitle());
+            step.setContent(stepDto.getContent());
+            step.setImageUrl(stepDto.getImageUrl());
+            craftStepMapper.insert(step);
+        }
     }
 }
